@@ -223,3 +223,4 @@ werden dokumentiert: übernommene XML‑Felder (vollständiger CII/UBL‑Datensa
 | 0.1 | 2026‑09‑15 | DIHAG IT | Erstentwurf, aus System abgeleitet; zur WP/StB‑Abnahme |
 | 0.2 | 2026‑09‑18 | DIHAG IT | Abschnitt 5.4 (Format-/Konformitätsregelwerk nach UStAE/GoBD, 8 Punkte) ergänzt; Prüfschritt-Logik entsprechend umgesetzt |
 | 0.3 | 2026‑10‑29 | DIHAG IT | 5.3: Dubletten mit Inhaltsvergleich, kein Überschreiben beim Ablegen, Korrektur von Nummer und Lieferant, Lieferantenregister |
+| 0.4 | 2026‑11‑30 | DIHAG IT | Netto ist die Steuerbasis (BT-109), nicht die Positionssumme. Das lesbare PDF zeigt Zu- und Abschläge auf Belegebene und die Preisbasis. Bestand berichtigt: Netto an 80 Dateien (71 Rechnungen, vorher und nachher im Versionsverlauf), lesbares PDF von 7 XRechnungen neu erzeugt (alte Fassung im Versionsverlauf). Lesbare PDF zu ZUGFeRD-Rechnungen und die XML-Dateien selbst blieben unverändert |
