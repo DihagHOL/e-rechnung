@@ -278,6 +278,8 @@ async function buildInvoicePdf(data) {
 
   (data.positionen || []).forEach((p, i) => {
     const beschLines = wrap(p.beschreibung || '–', cols.besch.w);
+    // Preis je Basismenge (BT-149): ohne den Zusatz ginge Menge mal Preis nicht auf
+    const jeBasis = !!p.preisbasis && p.preisbasis !== 1;
     const rowH = Math.max(13, beschLines.length * 11 + 2);
 
     // Seitenumbruch, wenn Zeile + Summenblock nicht mehr passen
@@ -289,19 +291,24 @@ async function buildInvoicePdf(data) {
     // Zu- und Abschläge der Position: Der Positionswert der XML (BT-131) enthält sie schon.
     // Damit Menge mal Preis aufgeht, steht in der Zeile der Warenwert, darunter jeder Posten.
     const zuAb = (p.zuAbschlaege || []).filter(z => z.betrag);
-    const gesamt = (p.gesamt || (p.menge * p.einzelpreis)) - zuAb.reduce((s, z) => s + (z.zuschlag ? z.betrag : -z.betrag), 0);
+    const gesamt = (p.gesamt || (p.menge * p.einzelpreis / (p.preisbasis || 1))) - zuAb.reduce((s, z) => s + (z.zuschlag ? z.betrag : -z.betrag), 0);
     text(String(p.posnr || (i + 1)), cols.nr.x, y, { size: 9, color: gray });
     beschLines.forEach((l, li) => text(l, cols.besch.x, y - li * 11, { size: 9 }));
     textRight(String(p.menge ?? ''), cols.menge.x + cols.menge.w, y, { size: 9 });
     text(p.einheit || '', cols.einheit.x, y, { size: 9 });
     textRight(fmtPreis(p.einzelpreis), cols.preis.x + cols.preis.w, y, { size: 9 });
+    if (jeBasis) {
+      textRight(`je ${p.preisbasis.toLocaleString('de-DE')} ${p.preisbasisEinheit || p.einheit || ''}`.trim(),
+        cols.preis.x + cols.preis.w, y - 10, { size: 7.5, color: gray });
+    }
     textRight((p.mwst ?? 0) + ' %', cols.mwst.x + cols.mwst.w, y, { size: 9 });
     textRight(fmtEur(gesamt), cols.gesamt.x + cols.gesamt.w, y, { size: 9 });
 
     y -= rowH;
     // Positionsbeschreibung (BT-154) und Positionshinweis (BT-127, z. B. Bestellung,
     // Lieferschein) in kleiner Schrift über die volle Breite, mit Seitenumbruch
-    const zusatzBreite = W - M - cols.besch.x;
+    // Mit Preisbasis steht unter dem Preis „je …“, die Zusatzzeilen enden davor
+    const zusatzBreite = (jeBasis ? cols.preis.x - 6 : W - M) - cols.besch.x;
     const zusatz = [];
     // Leistungszeitraum der Position (BT-134/135), ein Tag, wenn von und bis gleich sind
     const lVon = p.leistungVon || '', lBis = p.leistungBis || '';
@@ -323,12 +330,14 @@ async function buildInvoicePdf(data) {
       y -= 10;
     });
     if (zusatz.length || zuAb.length) y -= 2;
+    else if (jeBasis) y -= 9;
     hline(y + 4);
     y -= 6;
   });
 
   /* ── Summenblock ── */
-  if (y < M + 110) newPage();
+  const belegZuAb = data.belegZuAbschlaege || [];
+  if (y < M + 110 + (belegZuAb.length ? 15 * (belegZuAb.length + 1) : 0)) newPage();
   y -= 6;
   const sumX = W - M - 200;
 
@@ -338,6 +347,17 @@ async function buildInvoicePdf(data) {
     y -= opts.gap || 15;
   };
 
+  // Fracht und Nachlässe auf Belegebene: Positionssumme, jeder Posten, dann das Netto
+  if (belegZuAb.length) {
+    if (data.positionenSumme) sumRow('Summe Positionen', fmtEur(data.positionenSumme));
+    belegZuAb.forEach(z => {
+      if (y < M + 40) newPage();
+      const zeilen = wrap(`${z.zuschlag ? 'zzgl.' : 'abzgl.'} ${z.grund || (z.zuschlag ? 'Zuschlag' : 'Abschlag')}`, 130);
+      zeilen.forEach((l, li) => text(l, sumX, y - li * 11));
+      textRight(fmtEur(z.zuschlag ? z.betrag : -z.betrag), W - M, y);
+      y -= 15 + (zeilen.length - 1) * 11;
+    });
+  }
   sumRow('Nettobetrag', fmtEur(data.netTotal));
   sumRow('MwSt.',       fmtEur(data.vatTotal));
   hline(y + 8, sumX, W - M, primary);

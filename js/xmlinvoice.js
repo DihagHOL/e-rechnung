@@ -195,7 +195,18 @@ function _parseCII(root) {
     r.abrZeitraumStart    = _xmlDate(_t(settle, 'BillingSpecifiedPeriod', 'StartDateTime', 'DateTimeString'));   // BT-73
     r.abrZeitraumEnde     = _xmlDate(_t(settle, 'BillingSpecifiedPeriod', 'EndDateTime', 'DateTimeString'));     // BT-74
     const sums = _q(settle, 'SpecifiedTradeSettlementHeaderMonetarySummation');
-    r.netTotal   = parseFloat(_t(sums, 'LineTotalAmount'))  || 0;
+    // Netto ist die Steuerbasis (BT-109). Die Positionssumme (BT-106) enthält Fracht und andere
+    // Zu- und Abschläge auf Belegebene nicht. Ohne Steuerbasis in der XML gilt die Positionssumme.
+    r.positionenSumme = parseFloat(_t(sums, 'LineTotalAmount')) || 0;
+    const steuerbasis = _t(sums, 'TaxBasisTotalAmount');
+    r.netTotal   = steuerbasis ? parseFloat(steuerbasis) || 0 : r.positionenSumme;
+    r.belegZuAbschlaege = _belegZuAbschlaege(_children(settle).map(c => {
+      if (c.localName === 'SpecifiedTradeAllowanceCharge') {
+        return _belegZuAbschlag(_t(c, 'ChargeIndicator', 'Indicator'), _t(c, 'ActualAmount'), _t(c, 'Reason'));
+      }
+      // Logistikzuschlag (ZUGFeRD EXTENDED)
+      return c.localName === 'SpecifiedLogisticsServiceCharge' ? _belegZuAbschlag('true', _t(c, 'AppliedAmount'), _t(c, 'Description')) : null;
+    }), _t(sums, 'ChargeTotalAmount'), _t(sums, 'AllowanceTotalAmount'));
     r.vatTotal   = parseFloat(_t(sums, 'TaxTotalAmount'))   || 0;
     r.grossTotal = parseFloat(_t(sums, 'GrandTotalAmount')) || 0;
     r.gezahlt         = parseFloat(_t(sums, 'TotalPrepaidAmount')) || 0;   // BT-113
@@ -217,6 +228,7 @@ function _parseCII(root) {
   for (const li of _all(trans, 'IncludedSupplyChainTradeLineItem')) {
     const qtyEl = _q(li, 'SpecifiedLineTradeDelivery', 'BilledQuantity');
     const menge = qtyEl ? parseFloat(qtyEl.textContent) || 0 : 0;
+    const basisEl = _q(li, 'SpecifiedLineTradeAgreement', 'NetPriceProductTradePrice', 'BasisQuantity');
     r.positionen.push({
       posnr:        _t(li, 'AssociatedDocumentLineDocument', 'LineID'),
       beschreibung: _t(li, 'SpecifiedTradeProduct', 'Name'),
@@ -225,6 +237,7 @@ function _parseCII(root) {
       menge,
       einheit:      _unitFromCode(qtyEl ? qtyEl.getAttribute('unitCode') : ''),
       einzelpreis:  parseFloat(_t(li, 'SpecifiedLineTradeAgreement', 'NetPriceProductTradePrice', 'ChargeAmount')) || 0,
+      ..._preisbasis(basisEl),
       mwst:         parseFloat(_t(li, 'SpecifiedLineTradeSettlement', 'ApplicableTradeTax', 'RateApplicablePercent')) || 0,
       gesamt:       parseFloat(_t(li, 'SpecifiedLineTradeSettlement', 'SpecifiedTradeSettlementLineMonetarySummation', 'LineTotalAmount')) || 0,
       leistungVon:  _xmlDate(_t(li, 'SpecifiedLineTradeSettlement', 'BillingSpecifiedPeriod', 'StartDateTime', 'DateTimeString')),   // BT-134
@@ -322,7 +335,11 @@ function _parseUBL(root) {
   // Summen
   const lmt = _q(root, 'LegalMonetaryTotal');
   if (lmt) {
-    r.netTotal   = parseFloat(_t(lmt, 'TaxExclusiveAmount')) || parseFloat(_t(lmt, 'LineExtensionAmount')) || 0;
+    r.positionenSumme = parseFloat(_t(lmt, 'LineExtensionAmount')) || 0;   // BT-106
+    r.netTotal   = parseFloat(_t(lmt, 'TaxExclusiveAmount')) || r.positionenSumme;
+    r.belegZuAbschlaege = _belegZuAbschlaege(_children(root).filter(c => c.localName === 'AllowanceCharge')
+      .map(c => _belegZuAbschlag(_t(c, 'ChargeIndicator'), _t(c, 'Amount'), _t(c, 'AllowanceChargeReason'))),
+      _t(lmt, 'ChargeTotalAmount'), _t(lmt, 'AllowanceTotalAmount'));
     r.grossTotal = parseFloat(_t(lmt, 'TaxInclusiveAmount')) || parseFloat(_t(lmt, 'PayableAmount')) || 0;
     r.vatTotal   = parseFloat(_t(root, 'TaxTotal', 'TaxAmount')) || (r.grossTotal - r.netTotal);
     r.gezahlt         = parseFloat(_t(lmt, 'PrepaidAmount'))         || 0;   // BT-113
@@ -351,6 +368,7 @@ function _parseUBL(root) {
       menge:        qtyEl ? parseFloat(qtyEl.textContent) || 0 : 0,
       einheit:      _unitFromCode(qtyEl ? qtyEl.getAttribute('unitCode') : ''),
       einzelpreis:  parseFloat(_t(li, 'Price', 'PriceAmount')) || 0,
+      ..._preisbasis(_q(li, 'Price', 'BaseQuantity')),
       mwst:         parseFloat(_t(li, 'Item', 'ClassifiedTaxCategory', 'Percent')) || 0,
       gesamt:       parseFloat(_t(li, 'LineExtensionAmount')) || 0,
       leistungVon:  _xmlDate(_t(li, 'InvoicePeriod', 'StartDate')),   // BT-134
@@ -410,12 +428,6 @@ function _extraCII(trans, agreement, delivery, settle, r) {
     if (basis || amt) push('Steueraufschlüsselung', `${cat} · ${rate} %`, `Basis ${basis} ${wz} · Steuer ${amt} ${wz}`);
   }
 
-  // Zu-/Abschläge (Dokumentebene)
-  for (const ac of _children(settle).filter(c => c.localName === 'SpecifiedTradeAllowanceCharge')) {
-    const isCharge = _t(ac, 'ChargeIndicator', 'Indicator') === 'true';
-    push('Zu-/Abschläge', isCharge ? 'Zuschlag' : 'Abschlag', `${_t(ac, 'Reason')} ${_t(ac, 'ActualAmount')} ${wz}`);
-  }
-
   r.weitere = w;
 
   // Je Position
@@ -438,6 +450,25 @@ function _extraCII(trans, agreement, delivery, settle, r) {
       .filter(c => c.localName === 'SpecifiedTradeAllowanceCharge')
       .map(ac => _zuAbschlag(_t(ac, 'ChargeIndicator', 'Indicator'), _t(ac, 'ActualAmount'), _t(ac, 'Reason')));
   });
+}
+
+/** Zu- oder Abschlag auf Belegebene (BG-20, BG-21), Vorzeichen wie in der XML. */
+function _belegZuAbschlag(indikator, betrag, grund) {
+  return { zuschlag: /^(true|1)$/i.test(indikator), betrag: parseFloat(betrag) || 0, grund: (grund || '').trim() };
+}
+
+/** Einzelangaben ohne leere Einträge. Nennt die XML nur die Summen (BT-107/108), stehen diese. */
+function _belegZuAbschlaege(einzeln, zuschlaege, abschlaege) {
+  const liste = einzeln.filter(z => z && z.betrag);
+  if (liste.length) return liste;
+  return [_belegZuAbschlag('true', zuschlaege, ''), _belegZuAbschlag('false', abschlaege, '')].filter(z => z.betrag);
+}
+
+/** Preisbasismenge (BT-149, BT-150): Der Preis gilt zum Beispiel je 100 Stück. */
+function _preisbasis(el) {
+  const menge = el ? parseFloat(el.textContent) || 1 : 1;
+  const code = el ? el.getAttribute('unitCode') : '';
+  return { preisbasis: menge, preisbasisEinheit: code ? _unitFromCode(code) : '' };
 }
 
 /** Zu- oder Abschlag einer Position (BG-27, BG-28). Der Positionswert BT-131 enthält ihn schon. */
@@ -466,11 +497,6 @@ function _extraUBL(root, r) {
   pms.forEach((pm, i) => { if (i > 0) push('Zahlung', 'Weiteres Konto IBAN', _t(pm, 'PayeeFinancialAccount', 'ID')); });
   const pmc = _q(root, 'PaymentMeans', 'PaymentMeansCode');
   if (pmc && pmc.getAttribute('name')) push('Zahlung', 'Zahlungsart', pmc.getAttribute('name'));
-
-  for (const ac of _children(root).filter(c => c.localName === 'AllowanceCharge')) {
-    const isCharge = _t(ac, 'ChargeIndicator') === 'true';
-    push('Zu-/Abschläge', isCharge ? 'Zuschlag' : 'Abschlag', `${_t(ac, 'AllowanceChargeReason')} ${_t(ac, 'Amount')} ${wz}`);
-  }
 
   for (const ts of _all(root, 'TaxSubtotal')) {
     const rate = _t(ts, 'TaxCategory', 'Percent'), basis = _t(ts, 'TaxableAmount'), amt = _t(ts, 'TaxAmount'), cat = _t(ts, 'TaxCategory', 'ID');
