@@ -7,25 +7,32 @@
     <bpmn:messageFlow id="Msg_F_send_P_Kunde" name="E-Rechnung (ZUGFeRD oder XRechnung)" sourceRef="F_send" targetRef="P_Kunde" />
   </bpmn:collaboration>
   <bpmn:process id="Process_ERechnung_Ausgang" name="E-Rechnung Rechnungsausgang" isExecutable="false">
-    <bpmn:documentation>Ausgangsrechnungen entstehen im ERP als PDF oder im Reiter „Manuelle Rechnung“ aus einer Vorlage. Der Konverter liest das PDF (Parser für WGC, SHB, ZAI, EIS, EWA, LEG, MEG), prüft die Daten, erzeugt ZUGFeRD oder XRechnung und legt alles in AR_&lt;Werk&gt; ab. Erst danach gibt es die Datei zum Herunterladen oder den Mail-Entwurf an den Kunden. Werke, die über EDIzone senden, laufen außerhalb dieses Tools.
+    <bpmn:documentation>Ausgangsrechnungen entstehen im ERP als PDF oder im Reiter „Manuelle Rechnung“ aus einer Vorlage. Der Konverter liest das PDF (Parser für WGC, SHB, ZAI, EIS, EWA, LEG, MEG), prüft die Daten, erzeugt ZUGFeRD oder XRechnung und legt alles in AR_&lt;Werk&gt; ab. Erst danach gibt es die Datei zum Herunterladen oder den Mail-Entwurf an den Kunden.
 Anwender-Ansicht: https://e-rechnung.dihag-extern.com/prozess.html#ausgang
+Prozessmanagement: Phase Umsetzung: POC läuft · Prozesseigner Fedorov@dihag.com · einheitlicher Rahmen · Priorität hoch · Überprüfung bis 2026-12-31 · Reifegrad 0 unvollständig
+[[rms:pm=poc|Fedorov@dihag.com|rahmen|hoch|2026-12-31|0]]
+POC: Pilot WGC, SHB, ZAI · 01.10.2026 bis 31.12.2026 · verantwortlich fedorov@dihag.com · Ergebnis läuft
+[[rms:poc=WGC,SHB,ZAI|2026-10-01|2026-12-31|fedorov@dihag.com|]]
+POC-Kriterien: Jede erzeugte Rechnung besteht KoSIT (grün) und veraPDF (PDF/A-3b) (offen); Jede Rechnung liegt in AR_&lt;Werk&gt; (offen); Keine Rückweisung durch Kunden wegen Formfehlern (offen)
+[[rms:pockrit=Jede erzeugte Rechnung besteht KoSIT (grün) und veraPDF (PDF/A-3b)|]]
+[[rms:pockrit=Jede Rechnung liegt in AR_&lt;Werk&gt;|]]
+[[rms:pockrit=Keine Rückweisung durch Kunden wegen Formfehlern|]]
+Vergleich mit dem IST: 1 Zuordnung: 1 geändert
+[[rms:vgl=geaendert|01NH6NP5G5RMUJGYG5JNFY2U3GHODLL4FA:Tool_3|01NH6NP5FSQMZV7ICL5JB32KVHP6ORKJ7T:F_send||49ah3a]]
 Im Einklang mit den Richtlinien: ISMS-Richtlinie Aufbewahrungsfristen und -pflichten
 [[rms:policies=119]]</bpmn:documentation>
     <bpmn:laneSet id="LaneSet_P_Aus">
       <bpmn:lane id="LV" name="Versand / Lager"><bpmn:flowNodeRef>V_start</bpmn:flowNodeRef><bpmn:flowNodeRef>V_wa</bpmn:flowNodeRef></bpmn:lane>
-      <bpmn:lane id="LF" name="Vertrieb / Fakturierung"><bpmn:flowNodeRef>F_gwErp</bpmn:flowNodeRef><bpmn:flowNodeRef>F_fakt</bpmn:flowNodeRef><bpmn:flowNodeRef>F_gwSap</bpmn:flowNodeRef><bpmn:flowNodeRef>F_edi</bpmn:flowNodeRef><bpmn:flowNodeRef>F_endEdi</bpmn:flowNodeRef><bpmn:flowNodeRef>F_send</bpmn:flowNodeRef><bpmn:flowNodeRef>F_end</bpmn:flowNodeRef></bpmn:lane>
+      <bpmn:lane id="LF" name="Vertrieb / Fakturierung"><bpmn:flowNodeRef>F_gwErp</bpmn:flowNodeRef><bpmn:flowNodeRef>F_fakt</bpmn:flowNodeRef><bpmn:flowNodeRef>F_send</bpmn:flowNodeRef><bpmn:flowNodeRef>F_end</bpmn:flowNodeRef></bpmn:lane>
       <bpmn:lane id="LK" name="Konverter (Browser-App)"><bpmn:flowNodeRef>K_vorl</bpmn:flowNodeRef><bpmn:flowNodeRef>K_upload</bpmn:flowNodeRef><bpmn:flowNodeRef>K_erk</bpmn:flowNodeRef><bpmn:flowNodeRef>K_exp</bpmn:flowNodeRef><bpmn:flowNodeRef>K_bErr</bpmn:flowNodeRef><bpmn:flowNodeRef>K_fix</bpmn:flowNodeRef><bpmn:flowNodeRef>K_abl</bpmn:flowNodeRef><bpmn:flowNodeRef>K_mail</bpmn:flowNodeRef></bpmn:lane>
       <bpmn:lane id="LS" name="SharePoint &amp; Monitoring"><bpmn:flowNodeRef>S_abl</bpmn:flowNodeRef><bpmn:flowNodeRef>S_gwAbl</bpmn:flowNodeRef><bpmn:flowNodeRef>S_meta</bpmn:flowNodeRef></bpmn:lane>
     </bpmn:laneSet>
       <bpmn:startEvent id="V_start" name="Lieferung oder Leistung erbracht"><bpmn:outgoing>Flow_V_start_V_wa</bpmn:outgoing></bpmn:startEvent>
       <bpmn:manualTask id="V_wa" name="Warenausgang buchen (bei Warenlieferung)"><bpmn:incoming>Flow_V_start_V_wa</bpmn:incoming><bpmn:outgoing>Flow_V_wa_F_gwErp</bpmn:outgoing></bpmn:manualTask>
       <bpmn:exclusiveGateway id="F_gwErp" name="Rechnung im ERP?"><bpmn:incoming>Flow_V_wa_F_gwErp</bpmn:incoming><bpmn:outgoing>Flow_F_gwErp_F_fakt</bpmn:outgoing><bpmn:outgoing>Flow_F_gwErp_K_vorl</bpmn:outgoing></bpmn:exclusiveGateway>
-      <bpmn:userTask id="F_fakt" name="Faktura im ERP anlegen und PDF erzeugen"><bpmn:incoming>Flow_F_gwErp_F_fakt</bpmn:incoming><bpmn:outgoing>Flow_F_fakt_F_gwSap</bpmn:outgoing></bpmn:userTask>
-      <bpmn:exclusiveGateway id="F_gwSap" name="Versand über EDIzone (SAP)?"><bpmn:incoming>Flow_F_fakt_F_gwSap</bpmn:incoming><bpmn:outgoing>Flow_F_gwSap_F_edi</bpmn:outgoing><bpmn:outgoing>Flow_F_gwSap_K_upload</bpmn:outgoing></bpmn:exclusiveGateway>
-      <bpmn:serviceTask id="F_edi" name="E-Rechnung über EDIzone senden (eigener SAP-Prozess)"><bpmn:incoming>Flow_F_gwSap_F_edi</bpmn:incoming><bpmn:outgoing>Flow_F_edi_F_endEdi</bpmn:outgoing></bpmn:serviceTask>
-      <bpmn:endEvent id="F_endEdi" name="über EDIzone versendet"><bpmn:incoming>Flow_F_edi_F_endEdi</bpmn:incoming></bpmn:endEvent>
+      <bpmn:userTask id="F_fakt" name="Faktura im ERP anlegen und PDF erzeugen"><bpmn:incoming>Flow_F_gwErp_F_fakt</bpmn:incoming><bpmn:outgoing>Flow_F_fakt_K_upload</bpmn:outgoing></bpmn:userTask>
       <bpmn:userTask id="K_vorl" name="Rechnung im Reiter „Manuelle Rechnung“ aus einer Vorlage anlegen"><bpmn:incoming>Flow_F_gwErp_K_vorl</bpmn:incoming><bpmn:outgoing>Flow_K_vorl_K_exp</bpmn:outgoing></bpmn:userTask>
-      <bpmn:userTask id="K_upload" name="PDF in den Konverter laden"><bpmn:incoming>Flow_F_gwSap_K_upload</bpmn:incoming><bpmn:outgoing>Flow_K_upload_K_erk</bpmn:outgoing></bpmn:userTask>
+      <bpmn:userTask id="K_upload" name="PDF in den Konverter laden"><bpmn:incoming>Flow_F_fakt_K_upload</bpmn:incoming><bpmn:outgoing>Flow_K_upload_K_erk</bpmn:outgoing></bpmn:userTask>
       <bpmn:callActivity id="K_erk" name="Erkennen und erfassen" calledElement="Process_ERechnung_Erfassen"><bpmn:documentation>Unterprozess: E-Rechnung Erkennen und erfassen
 [[rms:modell=01NH6NP5HOJGTZLRKOSFF3DWOHRRV4CMOP]]</bpmn:documentation><bpmn:incoming>Flow_K_upload_K_erk</bpmn:incoming><bpmn:incoming>Flow_K_fix_K_erk</bpmn:incoming><bpmn:outgoing>Flow_K_erk_K_exp</bpmn:outgoing></bpmn:callActivity>
       <bpmn:callActivity id="K_exp" name="Prüfen und E-Rechnung erzeugen" calledElement="Process_ERechnung_Erzeugen"><bpmn:documentation>Unterprozess: E-Rechnung Prüfen und erzeugen
@@ -43,10 +50,7 @@ Im Einklang mit den Richtlinien: ISMS-Richtlinie Aufbewahrungsfristen und -pflic
       <bpmn:sequenceFlow id="Flow_V_wa_F_gwErp" sourceRef="V_wa" targetRef="F_gwErp" />
       <bpmn:sequenceFlow id="Flow_F_gwErp_F_fakt" sourceRef="F_gwErp" targetRef="F_fakt" name="ja" />
       <bpmn:sequenceFlow id="Flow_F_gwErp_K_vorl" sourceRef="F_gwErp" targetRef="K_vorl" name="nein" />
-      <bpmn:sequenceFlow id="Flow_F_fakt_F_gwSap" sourceRef="F_fakt" targetRef="F_gwSap" />
-      <bpmn:sequenceFlow id="Flow_F_gwSap_F_edi" sourceRef="F_gwSap" targetRef="F_edi" name="ja" />
-      <bpmn:sequenceFlow id="Flow_F_edi_F_endEdi" sourceRef="F_edi" targetRef="F_endEdi" />
-      <bpmn:sequenceFlow id="Flow_F_gwSap_K_upload" sourceRef="F_gwSap" targetRef="K_upload" name="nein" />
+      <bpmn:sequenceFlow id="Flow_F_fakt_K_upload" sourceRef="F_fakt" targetRef="K_upload" />
       <bpmn:sequenceFlow id="Flow_K_upload_K_erk" sourceRef="K_upload" targetRef="K_erk" />
       <bpmn:sequenceFlow id="Flow_K_erk_K_exp" sourceRef="K_erk" targetRef="K_exp" />
       <bpmn:sequenceFlow id="Flow_K_vorl_K_exp" sourceRef="K_vorl" targetRef="K_exp" />
@@ -60,8 +64,6 @@ Im Einklang mit den Richtlinien: ISMS-Richtlinie Aufbewahrungsfristen und -pflic
       <bpmn:sequenceFlow id="Flow_S_meta_K_mail" sourceRef="S_meta" targetRef="K_mail" />
       <bpmn:sequenceFlow id="Flow_K_mail_F_send" sourceRef="K_mail" targetRef="F_send" />
       <bpmn:sequenceFlow id="Flow_F_send_F_end" sourceRef="F_send" targetRef="F_end" />
-      <bpmn:textAnnotation id="N_edi"><bpmn:text>Gilt nicht für EIS, EWA und LEG: Ihre SAP-Belege wandelt der Konverter.</bpmn:text></bpmn:textAnnotation>
-      <bpmn:association id="Assoc_N_edi" associationDirection="None" sourceRef="F_edi" targetRef="N_edi" />
       <bpmn:textAnnotation id="N_vorl"><bpmn:text>HOL und EIS: Umlagen, Weiterbelastungen, Dienstleistungen. Nummer aus dem Nummernkreis, abgeglichen mit AR_&lt;Werk&gt;. Stammdaten des Werks gesperrt.</bpmn:text></bpmn:textAnnotation>
       <bpmn:association id="Assoc_N_vorl" associationDirection="None" sourceRef="K_vorl" targetRef="N_vorl" />
       <bpmn:textAnnotation id="N_abl"><bpmn:text>Ablegen darf, wer im Werk FIBU oder Vertrieb ist (Mitwirken auf AR_&lt;Werk&gt;).</bpmn:text></bpmn:textAnnotation>
@@ -81,9 +83,6 @@ Im Einklang mit den Richtlinien: ISMS-Richtlinie Aufbewahrungsfristen und -pflic
       <bpmndi:BPMNShape id="V_wa_di" bpmnElement="V_wa" bioc:stroke="#424241" bioc:fill="#E6E6E4" color:background-color="#E6E6E4" color:border-color="#424241"><dc:Bounds x="369" y="228" width="132" height="84" /></bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="F_gwErp_di" bpmnElement="F_gwErp" isMarkerVisible="true" bioc:stroke="#8A6100" bioc:fill="#FFF8DB" color:background-color="#FFF8DB" color:border-color="#8A6100"><dc:Bounds x="580" y="385" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="505" y="439" width="96" height="15" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="F_fakt_di" bpmnElement="F_fakt" bioc:stroke="#C2410C" bioc:fill="#FFE3C8" color:background-color="#FFE3C8" color:border-color="#C2410C"><dc:Bounds x="709" y="368" width="132" height="84" /></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="F_gwSap_di" bpmnElement="F_gwSap" isMarkerVisible="true" bioc:stroke="#8A6100" bioc:fill="#FFF8DB" color:background-color="#FFF8DB" color:border-color="#8A6100"><dc:Bounds x="920" y="385" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="845" y="353" width="96" height="28" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="F_edi_di" bpmnElement="F_edi" bioc:stroke="#8A8F98" bioc:fill="#F1F1F3" color:background-color="#F1F1F3" color:border-color="#8A8F98"><dc:Bounds x="1049" y="488" width="132" height="84" /></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="F_endEdi_di" bpmnElement="F_endEdi" bioc:stroke="#1E7B3A" bioc:fill="#DDF3E4" color:background-color="#DDF3E4" color:border-color="#1E7B3A"><dc:Bounds x="1267" y="512" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="1225" y="553" width="120" height="28" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="K_vorl_di" bpmnElement="K_vorl" bioc:stroke="#1A2644" bioc:fill="#DCE5F2" color:background-color="#DCE5F2" color:border-color="#1A2644"><dc:Bounds x="709" y="988" width="132" height="84" /></bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="K_upload_di" bpmnElement="K_upload" bioc:stroke="#1A2644" bioc:fill="#DCE5F2" color:background-color="#DCE5F2" color:border-color="#1A2644"><dc:Bounds x="1049" y="748" width="132" height="84" /></bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="K_erk_di" bpmnElement="K_erk" bioc:stroke="#1A2644" bioc:fill="#DCE5F2" color:background-color="#DCE5F2" color:border-color="#1A2644"><dc:Bounds x="1219" y="748" width="132" height="84" /></bpmndi:BPMNShape>
@@ -101,10 +100,12 @@ Im Einklang mit den Richtlinien: ISMS-Richtlinie Aufbewahrungsfristen und -pflic
       <bpmndi:BPMNEdge id="Flow_V_wa_F_gwErp_di" bpmnElement="Flow_V_wa_F_gwErp"><di:waypoint x="501" y="270" /><di:waypoint x="541" y="270" /><di:waypoint x="541" y="410" /><di:waypoint x="580" y="410" /></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_F_gwErp_F_fakt_di" bpmnElement="Flow_F_gwErp_F_fakt"><di:waypoint x="630" y="410" /><di:waypoint x="709" y="410" /><bpmndi:BPMNLabel><dc:Bounds x="636" y="393" width="25" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_F_gwErp_K_vorl_di" bpmnElement="Flow_F_gwErp_K_vorl"><di:waypoint x="605" y="435" /><di:waypoint x="605" y="1030" /><di:waypoint x="709" y="1030" /><bpmndi:BPMNLabel><dc:Bounds x="613" y="1013" width="38" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_F_fakt_F_gwSap_di" bpmnElement="Flow_F_fakt_F_gwSap"><di:waypoint x="841" y="410" /><di:waypoint x="920" y="410" /></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_F_gwSap_F_edi_di" bpmnElement="Flow_F_gwSap_F_edi"><di:waypoint x="945" y="435" /><di:waypoint x="945" y="530" /><di:waypoint x="1049" y="530" /><bpmndi:BPMNLabel><dc:Bounds x="953" y="513" width="25" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_F_edi_F_endEdi_di" bpmnElement="Flow_F_edi_F_endEdi"><di:waypoint x="1181" y="530" /><di:waypoint x="1267" y="530" /></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_F_gwSap_K_upload_di" bpmnElement="Flow_F_gwSap_K_upload"><di:waypoint x="945" y="435" /><di:waypoint x="945" y="790" /><di:waypoint x="1049" y="790" /><bpmndi:BPMNLabel><dc:Bounds x="953" y="773" width="38" height="14" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_F_fakt_K_upload_di" bpmnElement="Flow_F_fakt_K_upload">
+        <di:waypoint x="841" y="410" />
+        <di:waypoint x="945" y="410" />
+        <di:waypoint x="945" y="790" />
+        <di:waypoint x="1049" y="790" />
+      </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_K_upload_K_erk_di" bpmnElement="Flow_K_upload_K_erk"><di:waypoint x="1181" y="790" /><di:waypoint x="1219" y="790" /></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_K_erk_K_exp_di" bpmnElement="Flow_K_erk_K_exp"><di:waypoint x="1351" y="790" /><di:waypoint x="1389" y="790" /></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_K_vorl_K_exp_di" bpmnElement="Flow_K_vorl_K_exp"><di:waypoint x="841" y="1030" /><di:waypoint x="1455" y="1030" /><di:waypoint x="1455" y="832" /></bpmndi:BPMNEdge>
@@ -118,8 +119,6 @@ Im Einklang mit den Richtlinien: ISMS-Richtlinie Aufbewahrungsfristen und -pflic
       <bpmndi:BPMNEdge id="Flow_S_meta_K_mail_di" bpmnElement="Flow_S_meta_K_mail"><di:waypoint x="2031" y="1290" /><di:waypoint x="2050" y="1290" /><di:waypoint x="2050" y="790" /><di:waypoint x="2069" y="790" /></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_K_mail_F_send_di" bpmnElement="Flow_K_mail_F_send"><di:waypoint x="2201" y="790" /><di:waypoint x="2220" y="790" /><di:waypoint x="2220" y="410" /><di:waypoint x="2239" y="410" /></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_F_send_F_end_di" bpmnElement="Flow_F_send_F_end"><di:waypoint x="2371" y="410" /><di:waypoint x="2457" y="410" /></bpmndi:BPMNEdge>
-      <bpmndi:BPMNShape id="N_edi_di" bpmnElement="N_edi" bioc:stroke="#8A8F98" bioc:fill="#F1F1F3" color:background-color="#F1F1F3" color:border-color="#8A8F98"><dc:Bounds x="1040" y="622" width="300" height="56" /></bpmndi:BPMNShape>
-      <bpmndi:BPMNEdge id="Assoc_N_edi_di" bpmnElement="Assoc_N_edi"><di:waypoint x="1115" y="572" /><di:waypoint x="1115" y="622" /></bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="N_vorl_di" bpmnElement="N_vorl" bioc:stroke="#6B7280" bioc:fill="#FFFFFF" color:background-color="#FFFFFF" color:border-color="#6B7280"><dc:Bounds x="700" y="1108" width="300" height="84" /></bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Assoc_N_vorl_di" bpmnElement="Assoc_N_vorl"><di:waypoint x="775" y="1072" /><di:waypoint x="775" y="1108" /></bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="N_abl_di" bpmnElement="N_abl" bioc:stroke="#6B7280" bioc:fill="#FFFFFF" color:background-color="#FFFFFF" color:border-color="#6B7280"><dc:Bounds x="1550" y="1382" width="300" height="56" /></bpmndi:BPMNShape>

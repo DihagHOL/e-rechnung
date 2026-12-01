@@ -75,7 +75,9 @@ beim Speichern im Editor in die Dokumentation der Kollaboration, der Import in d
 Prozesses. Beides muss erhalten bleiben (`procXmlDokuNeu` für den Prozess, die
 Kollaborations-Doku unverändert übernehmen).
 
-Letzte Übernahme: 26.11.2026 (RMS seit 20.11. unverändert, RMS-Angaben übernommen): Rechnungsausgang v0.13
+Letzte Änderung: 01.12.2026 im RMS, hier übernommen (Prüfsumme gleich): Rechnungsausgang ohne den Zweig „Versand über EDIzone“, denn EDIzone wird nicht genutzt. Die Faktura geht direkt in den Konverter. Generator und `prozess.html` angepasst.
+
+Davor: Übernahme 26.11.2026 (RMS seit 20.11. unverändert, RMS-Angaben übernommen): Rechnungsausgang v0.13
 (ohne Ablage keine Datei und keine Mail, Herunterladen erst danach), Prüfen und erzeugen v0.9 (endet mit der erzeugten E-Rechnung).
 Am selben Tag Rechnungseingang v0.17 (DSO hängt die weiteren PDFs mit „[Anhang]“ an die Archiv-Mail).
 

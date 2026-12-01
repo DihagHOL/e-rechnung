@@ -404,7 +404,7 @@
           <h2>📤 Rechnungsausgang</h2>
           <p class="proc-lead">Ausgangsrechnungen entstehen im ERP als PDF oder im Reiter „Manuelle Rechnung“ aus einer
             Vorlage. Der Konverter macht daraus eine E-Rechnung, prüft vor und nach dem Erzeugen und legt alles
-            mit Prüfpfad ab. Werke, die über EDIzone senden, haben einen eigenen SAP-Prozess.</p>
+            mit Prüfpfad ab.</p>
         </div>
         <div class="bpmn-actions" data-actions="ausgang"></div>
       </div>
@@ -418,7 +418,7 @@
           <h4 class="box-title">Schritt für Schritt</h4>
           <ol class="steps">
             <li><span class="chip a-erp">Versand</span>bucht den Warenausgang, wenn Ware geliefert wird.</li>
-            <li><span class="chip a-mensch">Vertrieb</span>legt die Faktura im ERP an und erzeugt das PDF. Werke, die über EDIzone senden, haben einen eigenen SAP-Prozess. EIS, EWA und LEG drucken aus SAP und nutzen den Konverter.</li>
+            <li><span class="chip a-mensch">Vertrieb</span>legt die Faktura im ERP an und erzeugt das PDF. EIS, EWA und LEG drucken aus SAP und nutzen den Konverter.</li>
             <li><span class="chip a-mensch">Vertrieb</span>legt Rechnungen ohne ERP im Reiter „Manuelle Rechnung“ aus einer Vorlage an, zum Beispiel Umlagen und Weiterbelastungen bei HOL und EIS. Die Nummer kommt aus dem Nummernkreis des Werks.</li>
             <li><span class="chip a-app">Konverter</span>bekommt das PDF. Er erkennt Werk und Layout (WGC, SHB, ZAI, EIS, EWA, LEG, MEG), liest die Felder aus, bei Scans per Texterkennung, setzt die Stammdaten des Werks ein und schlägt die gemerkte Rechnungsadresse des Kunden vor. Die Stammdaten sind gesperrt, IBAN und BIC kommen aus dem Beleg.</li>
             <li><span class="chip a-mensch">Vertrieb</span>prüft und ergänzt die Daten, etwa Belegart und Zahlungsart. Bei Kunden im EU-Ausland läuft eine qualifizierte USt-IdNr-Prüfung beim BZSt. Dann das Format wählen: ZUGFeRD als Standard, XRechnung für öffentliche Auftraggeber.</li>

@@ -234,7 +234,7 @@ const EINGANG = {
 const AUSGANG = {
   key: 'ausgang', file: '02-rechnungsausgang.bpmn', tab: 'ausgang', haupt: true,
   name: 'E-Rechnung Rechnungsausgang', kennung: 'Process_ERechnung_Ausgang',
-  doku: 'Ausgangsrechnungen entstehen im ERP als PDF oder im Reiter „Manuelle Rechnung“ aus einer Vorlage. Der Konverter liest das PDF (Parser für WGC, SHB, ZAI, EIS, EWA, LEG, MEG), prüft die Daten, erzeugt ZUGFeRD oder XRechnung und legt alles in AR_<Werk> ab. Erst danach gibt es die Datei zum Herunterladen oder den Mail-Entwurf an den Kunden. Werke, die über EDIzone senden, laufen außerhalb dieses Tools.',
+  doku: 'Ausgangsrechnungen entstehen im ERP als PDF oder im Reiter „Manuelle Rechnung“ aus einer Vorlage. Der Konverter liest das PDF (Parser für WGC, SHB, ZAI, EIS, EWA, LEG, MEG), prüft die Daten, erzeugt ZUGFeRD oder XRechnung und legt alles in AR_<Werk> ab. Erst danach gibt es die Datei zum Herunterladen oder den Mail-Entwurf an den Kunden.',
   pools: [
     { id: 'P_Kunde', name: 'Kunde', actor: 'extern', blackbox: true },
     {
@@ -250,9 +250,6 @@ const AUSGANG = {
         { id: 'V_wa', k: 'manual', n: 'Warenausgang buchen (bei Warenlieferung)', lane: 'LV', c: 1, r: 0 },
         { id: 'F_gwErp', k: 'gw', n: 'Rechnung im ERP?', lane: 'LF', c: 2, r: 0 },
         { id: 'F_fakt', k: 'user', n: 'Faktura im ERP anlegen und PDF erzeugen', lane: 'LF', c: 3, r: 0 },
-        { id: 'F_gwSap', k: 'gw', n: 'Versand über EDIzone (SAP)?', lane: 'LF', c: 4, r: 0 },
-        { id: 'F_edi', k: 'service', n: 'E-Rechnung über EDIzone senden (eigener SAP-Prozess)', lane: 'LF', c: 5, r: 1, tone: 'plan' },
-        { id: 'F_endEdi', k: 'end', n: 'über EDIzone versendet', lane: 'LF', c: 6, r: 1 },
         { id: 'K_vorl', k: 'user', n: 'Rechnung im Reiter „Manuelle Rechnung“ aus einer Vorlage anlegen', lane: 'LK', c: 3, r: 2 },
         { id: 'K_upload', k: 'user', n: 'PDF in den Konverter laden', lane: 'LK', c: 5, r: 0 },
         { id: 'K_erk', k: 'call', ref: 'erfassen', n: 'Erkennen und erfassen', lane: 'LK', c: 6, r: 0 },
@@ -272,10 +269,7 @@ const AUSGANG = {
         F('V_wa', 'F_gwErp'),
         F('F_gwErp', 'F_fakt', 'ja'),
         F('F_gwErp', 'K_vorl', 'nein'),
-        F('F_fakt', 'F_gwSap'),
-        F('F_gwSap', 'F_edi', 'ja'),
-        F('F_edi', 'F_endEdi'),
-        F('F_gwSap', 'K_upload', 'nein'),
+        F('F_fakt', 'K_upload'),
         F('K_upload', 'K_erk'),
         F('K_erk', 'K_exp'),
         F('K_vorl', 'K_exp', '', { in: 'bottom' }),
@@ -291,8 +285,6 @@ const AUSGANG = {
         F('F_send', 'F_end'),
       ],
       annotations: [
-        { id: 'N_edi', of: 'F_edi', lane: 'LF', c: 5, r: 2, w: 300, h: 56, tone: 'plan',
-          text: 'Gilt nicht für EIS, EWA und LEG: Ihre SAP-Belege wandelt der Konverter.' },
         { id: 'N_vorl', of: 'K_vorl', lane: 'LK', c: 3, r: 3, w: 300, h: 84,
           text: 'HOL und EIS: Umlagen, Weiterbelastungen, Dienstleistungen. Nummer aus dem Nummernkreis, abgeglichen mit AR_<Werk>. Stammdaten des Werks gesperrt.' },
         { id: 'N_abl', of: 'S_abl', lane: 'LS', c: 8, r: 1, w: 300, h: 56,
