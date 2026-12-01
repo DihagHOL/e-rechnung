@@ -172,6 +172,15 @@ $EingangFelder = @(
   @{ Name='AbasInfoGesendet';      Titel='Info abas gesendet (WL)';        Typ='Boolean' }
 )
 
+# Zusatzfelder einzelner Werke aus deren alter Eingangsrechnungsliste (js/bearbeitung.js, BH_ZUSATZ)
+$ZusatzFelder = @{
+  SCH = @(
+    @{ Name='Kreditorennummer';  Titel='Kreditorennummer';  Typ='Text' }
+    @{ Name='GPName';            Titel='GP-Name';           Typ='Text' }
+    @{ Name='ZahlungZum';        Titel='Zahlung zum';       Typ='DateTime'; DateOnly=$true }
+  )
+}
+
 # --- Hilfsfunktion: Spalte sicherstellen ---------------------------------------
 function Ensure-Field {
   param([string]$Liste, [hashtable]$Spec)
@@ -271,6 +280,7 @@ foreach ($werk in $Werke) {
     if ($r.Praefix -eq 'ERAR') {
       Write-Host "   Bearbeitung (Buchhaltung):"
       foreach ($f in $EingangFelder) { Ensure-Field -Liste $listTitle -Spec $f }
+      foreach ($f in $ZusatzFelder[$werk]) { Ensure-Field -Liste $listTitle -Spec $f }
     }
     Ensure-Index -Liste $listTitle -Feld 'Created'
 

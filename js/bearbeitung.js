@@ -42,9 +42,16 @@ const BH_FELDER = {
   abasInfoAn: 'AbasInfoAn',
   abasGesendet: 'AbasInfoGesendet',
 };
+// Zusatzfelder einzelner Werke aus deren alter Eingangsrechnungsliste. Eigene Zuordnung, damit
+// das Monitoring die Spalten nur in den Bibliotheken anfragt, in denen es sie gibt.
+const BH_ZUSATZ = {
+  SCH: { kreditorennr: 'Kreditorennummer', gpName: 'GPName', zahlungZum: 'ZahlungZum' },
+};
+const BH_DATUMSFELDER = ['zahlungZum'];
+const BH_ALLE = Object.assign({}, BH_FELDER, ...Object.values(BH_ZUSATZ));
 const BH_BOOL = ['gfGesehen', 'anfordern', 'abasGesendet'];
 // Was die Buchhaltung im Dialog selbst ändert (der Rest kommt aus Anforderung und Flow)
-const BH_MANUELL = ['varial', 'kontierung', 'bestellnr', 'bstatus', 'genehmigt', 'gfGesehen', 'notiz'];
+const BH_MANUELL = ['varial', 'kontierung', 'bestellnr', 'bstatus', 'genehmigt', 'gfGesehen', 'notiz', 'kreditorennr', 'gpName', 'zahlungZum'];
 const BH_AUSWAHL = ['bstatus', 'genehmigt'];
 
 // Werte wie in der alten Liste (Genehmigt 1:1, Status: die seit 04/2026 genutzten)
@@ -58,6 +65,21 @@ const BH_GENEHMIGT = ['Ja', 'Nein', 'Abgelehnt', 'In Prüfung', 'Keine Rechnung'
 // Dialog. Gespeichert wird beides in Bearbeitungsstatus (seit 23.11.2026).
 const BH_STATUS_KLASSISCH = ['SCH', 'SHB', 'WGC'];
 const BH_MARKIERUNG = ['Mahnung', 'Information'];
+// Weitere Statuswerte einzelner Werke. SCH: „KZ Fibu“ der alten Liste (gebucht, gesperrt)
+const BH_STATUS_ZUSATZ = { SCH: ['Gebucht', 'Gesperrt'] };
+
+/** Zusatzfelder eines Werks (Rechnungsfeld -> Spalte), leer = keine. */
+function bhZusatz(werk) {
+  return BH_ZUSATZ[String(werk || '').toUpperCase()] || {};
+}
+
+/** Datum einer Datumsspalte als JJJJ-MM-TT in Ortszeit, '' wenn leer. */
+function bhTag(v) {
+  const d = v ? new Date(v) : null;
+  if (!d || isNaN(d)) return '';
+  const zwei = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())}`;
+}
 
 /** Darf man im Werk Mahnungen und Informationen markieren (alle außer SCH, SHB, WGC)? */
 function bhMarkierenAn(werk) {
@@ -67,7 +89,7 @@ function bhMarkierenAn(werk) {
 
 /** Statuswerte im Bearbeiten-Dialog: die alte Liste, außerhalb von SCH, SHB und WGC mit „Information“. */
 function bhStatusWerte(werk) {
-  if (!bhMarkierenAn(werk)) return BH_STATUS;
+  if (!bhMarkierenAn(werk)) return BH_STATUS.concat(BH_STATUS_ZUSATZ[String(werk || '').toUpperCase()] || []);
   const i = BH_STATUS.indexOf('Mahnung');
   return BH_STATUS.slice(0, i + 1).concat('Information', BH_STATUS.slice(i + 1));
 }
@@ -89,9 +111,10 @@ function _bhBool(v) {
 /** SharePoint-Felder einer Datei -> Bearbeitungsfelder (leer = '' bzw. null). */
 function bhAusFeldern(f) {
   const o = {};
-  for (const [k, name] of Object.entries(BH_FELDER)) {
+  for (const [k, name] of Object.entries(BH_ALLE)) {
     const v = f ? f[name] : null;
-    o[k] = BH_BOOL.includes(k) ? (v == null || v === '' ? null : _bhBool(v)) : (v == null ? '' : String(v));
+    o[k] = BH_BOOL.includes(k) ? (v == null || v === '' ? null : _bhBool(v))
+      : BH_DATUMSFELDER.includes(k) ? bhTag(v) : (v == null ? '' : String(v));
   }
   return o;
 }
@@ -108,7 +131,7 @@ function bhZiel(arr) {
 function bhZusammen(arr, ziel) {
   const reihe = [ziel].concat(arr.filter(r => r !== ziel));
   const o = {};
-  for (const k of Object.keys(BH_FELDER)) {
+  for (const k of Object.keys(BH_ALLE)) {
     const q = reihe.find(r => r.bh && r.bh[k] !== '' && r.bh[k] != null);
     o[k] = q ? q.bh[k] : (BH_BOOL.includes(k) ? null : '');
   }
@@ -131,14 +154,16 @@ function bhAenderungen(alt, neu) {
     let n = neu[k];
     if (BH_BOOL.includes(k)) {
       if (!!a === !!n) continue;
-      out[BH_FELDER[k]] = !!n;
+      out[BH_ALLE[k]] = !!n;
       continue;
     }
     a = a == null ? '' : String(a);
     n = n == null ? '' : String(n).replace(/\s+$/, '');
     if (k !== 'kontierung' && k !== 'notiz') n = n.trim();
     if (a === n) continue;
-    out[BH_FELDER[k]] = (n === '' && BH_AUSWAHL.includes(k)) ? null : n;
+    // Datum mittags in UTC, damit der Tag in jeder Zeitzone derselbe bleibt
+    out[BH_ALLE[k]] = BH_DATUMSFELDER.includes(k) ? (n ? `${n}T12:00:00Z` : null)
+      : (n === '' && BH_AUSWAHL.includes(k)) ? null : n;
   }
   return out;
 }
@@ -249,7 +274,7 @@ function bhStatus(b) {
   const text = b.bstatus || 'Offen';
   const auto = !b.bstatus || (b.bstatus === 'In Genehmigung' && !!b.angefordertAm);
   const farbe = /^Gebucht/.test(text) ? 'gruen'
-    : /^(In Klärung|Mahnung)$/.test(text) ? 'orange'
+    : /^(In Klärung|Mahnung|Gesperrt)$/.test(text) ? 'orange'
     : text === 'In Genehmigung' ? 'gelb'
     : /^Vorkasse/.test(text) ? 'blau'
     : 'grau';
@@ -365,6 +390,19 @@ function bhVorgabeAbas(werk) {
   return bhWerkEinst(werk).abasInfoAn || '';
 }
 
+/** Genehmiger zur Schnellwahl im Dialog: [{ name, mail }] aus den Einstellungen des Werks. */
+function bhGenehmigerWahl(werk) {
+  const liste = bhWerkEinst(werk).genehmiger;
+  return Array.isArray(liste) ? liste.filter(g => g && bhMails(g.mail)) : [];
+}
+
+/** Adresse an die Liste im Feld anhängen, ohne Doppelte. */
+function bhMailErgaenzen(feld, mail) {
+  const teile = String(feld || '').split(';').map(t => t.trim()).filter(Boolean);
+  if (!teile.some(t => t.toLowerCase() === String(mail).toLowerCase())) teile.push(mail);
+  return teile.join('; ');
+}
+
 /**
  * Teil der Werk-Einstellungen speichern, für ein Werk oder eine Liste von Werken in einem
  * Schritt (mit If-Match, bei Konflikt neu laden und wiederholen).
@@ -422,7 +460,9 @@ async function bhSchreiben(r, felder) {
 // Gespeicherte Felder in den geladenen Daten nachziehen (Zeile und Zieldatei).
 function _bhUebernehmen(r, felder) {
   const zurueck = {};
-  for (const [k, name] of Object.entries(BH_FELDER)) if (name in felder) zurueck[k] = felder[name];
+  for (const [k, name] of Object.entries(BH_ALLE)) {
+    if (name in felder) zurueck[k] = BH_DATUMSFELDER.includes(k) ? bhTag(felder[name]) : felder[name];
+  }
   for (const ziel of [r, r.bhQuelle]) {
     if (!ziel) continue;
     ziel.bh = Object.assign({}, ziel.bh || bhAusFeldern({}));
@@ -604,6 +644,11 @@ function bhDialogOeffnen(r, onGespeichert, wechsel) {
         <label class="ug-lbl">Bestellnummer<input id="bh-bestellnr" value="${_esc(b.bestellnr)}" autocomplete="off"></label>
         <label class="ug-lbl">Status<select id="bh-bstatus">${opt(bhStatusWerte(r.werk), b.bstatus || 'Offen')}</select></label>
       </div>
+      ${Object.keys(bhZusatz(r.werk)).length ? `<div class="bh-raster">
+        <label class="ug-lbl">Kreditorennummer<input id="bh-kreditorennr" value="${_esc(b.kreditorennr)}" autocomplete="off"></label>
+        <label class="ug-lbl">GP-Name<input id="bh-gpname" value="${_esc(b.gpName)}" autocomplete="off"></label>
+        <label class="ug-lbl">Zahlung zum<input type="date" id="bh-zahlungzum" value="${_esc(b.zahlungZum)}"></label>
+      </div>` : ''}
       <label class="ug-lbl">Kontierung<textarea id="bh-kontierung" rows="3">${_esc(b.kontierung)}</textarea></label>
       <div class="bh-raster">
         ${ohneGenehmigung ? '' : `<label class="ug-lbl">Genehmigt<select id="bh-genehmigt">${opt(BH_GENEHMIGT, b.genehmigt)}</select></label>`}
@@ -623,6 +668,8 @@ function bhDialogOeffnen(r, onGespeichert, wechsel) {
             <input id="bh-genehmiger" type="text" value="${_esc(laeuft ? '' : b.genehmigungAn)}" autocomplete="off" placeholder="Name oder vorname.nachname@…"
               role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="bh-genehmiger-vorschlaege">
             <ul class="bh-vorschlaege" id="bh-genehmiger-vorschlaege" role="listbox" hidden></ul></div>
+          ${bhGenehmigerWahl(r.werk).length ? `<div class="bh-schnellwahl" aria-label="Genehmigergruppen">${bhGenehmigerWahl(r.werk)
+            .map(g => `<button type="button" class="bh-chip" data-bh-gruppe="${_esc(g.mail)}" title="${_esc(g.mail)}">${_esc(g.name || g.mail)}</button>`).join('')}</div>` : ''}
           <label class="ug-lbl">Kommentar an den Genehmiger<textarea id="bh-anfkommentar" rows="2"></textarea></label>
           <label class="bh-check"><input type="checkbox" id="bh-abas"${abasVorgabe ? ' checked' : ''}> Info an Einkauf</label>
           <div class="bh-raster bh-abas">
@@ -654,6 +701,14 @@ function bhDialogOeffnen(r, onGespeichert, wechsel) {
     dlg.querySelector('[data-bh-speichern]').textContent = anf.checked ? 'Speichern und Genehmigung anfordern' : 'Speichern';
     if (anf.checked) dlg.querySelector('#bh-genehmiger').focus();
   });
+  dlg.querySelectorAll('[data-bh-gruppe]').forEach(k => k.addEventListener('click', () => {
+    const feld = dlg.querySelector('#bh-genehmiger');
+    const mail = k.getAttribute('data-bh-gruppe');
+    feld.value = bhMailErgaenzen(feld.value, mail);
+    feld.dataset.namen = JSON.stringify(Object.assign(JSON.parse(feld.dataset.namen || '{}'), { [mail.toLowerCase()]: k.textContent }));
+    dlg.dataset.geaendert = '1';
+    feld.focus();
+  }));
   dlg.querySelectorAll('[data-bh-zu]').forEach(x => x.addEventListener('click', () => dlg.close()));
   dlg.querySelector('[data-bh-speichern]').addEventListener('click', _bhSpeichern);
   if (wechsel) bhReiterBinden(dlg, r, wechsel, 'bh');
@@ -828,6 +883,10 @@ async function _bhSpeichern() {
     kontierung: wert('bh-kontierung'),
     gfGesehen: dlg.querySelector('#bh-gf').checked, notiz: wert('bh-notiz'),
   };
+  // Zusatzfelder gibt es nur in Werken, die sie im Dialog zeigen
+  for (const [k, id] of [['kreditorennr', 'bh-kreditorennr'], ['gpName', 'bh-gpname'], ['zahlungZum', 'bh-zahlungzum']]) {
+    if (dlg.querySelector('#' + id)) neu[k] = wert(id);
+  }
   // Bei zurückgewiesenen Rechnungen fehlen Genehmigt und „Genehmigung anfordern“
   if (dlg.querySelector('#bh-genehmigt')) neu.genehmigt = wert('bh-genehmigt');
   let felder = bhAenderungen(a.b, neu);
@@ -908,5 +967,6 @@ async function _bhSpeichern() {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { bhWarnungen, BH_FELDER, BH_STATUS, BH_GENEHMIGT, bhAusFeldern, bhZiel, bhZusammen, bhMails,
     bhAenderungen, bhAnforderung, bhKopfdaten, bhKopfAenderungen, bhKopfHinweis, bhGenehmigungsStand, bhInGenehmigung, bhOhneGenehmigung, bhZelle, bhMitEinschaetzung, bhStartReiter, bhReiter,
-    bhStatus, bhStatusZelle, bhMarkierenAn, bhStatusWerte, bhMarkierung, BH_STATUS_KLASSISCH };
+    bhStatus, bhStatusZelle, bhMarkierenAn, bhStatusWerte, bhMarkierung, BH_STATUS_KLASSISCH,
+    bhZusatz, bhTag, bhMailErgaenzen };
 }

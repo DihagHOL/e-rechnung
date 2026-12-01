@@ -40,7 +40,8 @@ const _monOhneAuswahl = new Set();   // Bibliotheken, bei denen Graph die Feldau
 /** Feldauswahl für Graph ($expand), je nach Richtung der Bibliothek. */
 function _monFelderAuswahl(lib) {
   if (_monOhneAuswahl.has(lib.id)) return 'fields';
-  const bh = lib.richtung !== 'Ausgang' && typeof BH_FELDER === 'object' ? Object.values(BH_FELDER) : [];
+  const bh = lib.richtung !== 'Ausgang' && typeof BH_FELDER === 'object'
+    ? Object.values(BH_FELDER).concat(typeof bhZusatz === 'function' ? Object.values(bhZusatz(lib.werk)) : []) : [];
   return `fields($select=${Array.from(new Set(MON_FELDER.concat(bh))).join(',')})`;
 }
 
@@ -1181,7 +1182,8 @@ function _monMatchBase(r, f, q) {
       && (!f.from     || (d && d >= f.from))
       && (!f.to       || (d && d <= f.to))
       && (!q || (r.nummer + ' ' + _monPartner(r) + ' ' + r.steller + ' ' + r.empf + ' ' + (r.ustid || '') + ' ' + (r.absenderMail || '') + ' ' + (r.anlagen || []).join(' ')
-                 + (r.bh ? ' ' + r.bh.varial + ' ' + r.bh.kontierung + ' ' + r.bh.notiz + ' ' + r.bh.bestellnr : ''))
+                 + (r.bh ? ' ' + r.bh.varial + ' ' + r.bh.kontierung + ' ' + r.bh.notiz + ' ' + r.bh.bestellnr
+                   + ' ' + r.bh.kreditorennr + ' ' + r.bh.gpName : ''))
                  .toLowerCase().includes(q));
 }
 
@@ -1229,6 +1231,9 @@ function _monSortVal(r, key) {
     case 'netto':    return r.netto == null ? -Infinity : r.netto;
     case 'informiert': return typeof ugInformiert === 'function' ? ugInformiert(r) : '';
     case 'varial':   return (r.bh && r.bh.varial) || '';
+    case 'kreditorennr': return (r.bh && r.bh.kreditorennr) || '';
+    case 'gpname':   return ((r.bh && r.bh.gpName) || '').toLowerCase();
+    case 'zahlungzum': return (r.bh && r.bh.zahlungZum) || '';
     case 'bestellnr': return ((r.bh && r.bh.bestellnr) || r.bestellnr || '').toLowerCase();
     case 'bstatus':  return (r.bh && (r.bh.bstatus || 'Offen')) || '';
     case 'genehmigt': return (r.bh && r.bh.genehmigt) || '';
@@ -1336,6 +1341,9 @@ const MON_SPALTEN = [
   { id: 'bestellnr',   titel: 'Bestellnummer',        sort: 'bestellnr',  breite: 9 },
   { id: 'varial',      titel: 'Varialnummer',         sort: 'varial',     breite: 9, bh: true },
   { id: 'kontierung',  titel: 'Kontierung',                               breite: 12, bh: true },
+  { id: 'kreditorennr', titel: 'Kreditorennr.',       sort: 'kreditorennr', breite: 8, bh: true },
+  { id: 'gpname',      titel: 'GP-Name',              sort: 'gpname',     breite: 10, bh: true },
+  { id: 'zahlungzum',  titel: 'Zahlung zum',          sort: 'zahlungzum', breite: 8, bh: true },
   { id: 'bstatus',     titel: 'Status',               sort: 'bstatus',    breite: 9, bh: true },
   { id: 'genehmigung', titel: 'Genehmigung',          sort: 'genehmigt',  breite: 11, bh: true },
   { id: 'notiz',       titel: 'Notiz',                                    breite: 12, bh: true },
@@ -1796,6 +1804,9 @@ function _monZelle(id, r, idx) {
     case 'bestellnr': return `<td>${_esc((bh && bh.bestellnr) || r.bestellnr || '')}</td>`;
     case 'varial':   return `<td>${_esc(bh ? bh.varial : '')}</td>`;
     case 'kontierung': return `<td class="mon-mehrzeilig">${_esc(bh ? bh.kontierung : '')}</td>`;
+    case 'kreditorennr': return `<td>${_esc(bh ? bh.kreditorennr : '')}</td>`;
+    case 'gpname':   return `<td>${_esc(bh ? bh.gpName : '')}</td>`;
+    case 'zahlungzum': return `<td>${_esc(bh && bh.zahlungZum ? _monDate(bh.zahlungZum) : '')}</td>`;
     case 'bstatus':  return `<td>${bh && typeof bhStatusZelle === 'function' ? bhStatusZelle(bh) : ''}</td>`;
     case 'genehmigung': return `<td>${typeof bhZelle === 'function' ? bhZelle(r) : ''}</td>`;
     case 'notiz':    return `<td class="mon-mehrzeilig">${_esc(bh ? bh.notiz : '')}</td>`;
@@ -1959,6 +1970,8 @@ function _monDetail(r, idx) {
         ['Einschätzung', e ? t(`${(typeof _UG_LABEL !== 'undefined' && _UG_LABEL[e.vermutung]) || e.vermutung}, ${e.vonName || e.von || ''} am ${_monDate(e.am)}`) : klein || ausland ? 'nicht nötig' : 'noch offen'],
         ['Lieferant informiert', t(typeof ugInformiert === 'function' ? ugInformiert(r) : '')], ['Mails', t(mails.join('\n'))]]) : '')
     + (b ? block('Bearbeitung', [['Varialnummer', t(b.varial)], ['Kontierung', t(b.kontierung)], ['Status', b.bstatus ? t(b.bstatus) : 'Offen (automatisch)'],
+        ...(b.kreditorennr || b.gpName || b.zahlungZum ? [['Kreditorennummer', t(b.kreditorennr)], ['GP-Name', t(b.gpName)],
+          ['Zahlung zum', t(b.zahlungZum ? _monDate(b.zahlungZum) : '')]] : []),
         ['Genehmigung', typeof bhOhneGenehmigung === 'function' && bhOhneGenehmigung(r) ? 'entfällt (zurückgewiesen)'
           : t([typeof bhGenehmigungsStand === 'function' ? bhGenehmigungsStand(b) : '', b.genehmigt && 'Genehmigt: ' + b.genehmigt,
           b.kommentar && 'Kommentar: ' + b.kommentar].filter(Boolean).join('\n'))],

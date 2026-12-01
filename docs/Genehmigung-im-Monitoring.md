@@ -197,8 +197,8 @@ Für ein weiteres Werk den Flow kopieren („Speichern unter“) und im Trigger 
 
 Erledigt am 05.11.2026 für WGC und SHB: `E-R-Rechnung_WGC (nur Monitoring)` und
 `E-R-Rechnung_SHB (nur Monitoring)` laufen, die Fassungen mit der alten Liste sind aus.
-Für SHB gibt es `Genehmigung SHB (Monitoring)`. Vorbereitet und noch aus: MEG und SCH
-(Eingangs-Flow „nur Monitoring“ und Genehmigungs-Flow je Werk).
+Für SHB gibt es `Genehmigung SHB (Monitoring)`. MEG läuft inzwischen auch nur im Monitoring,
+SCH folgt am 04.12.2026 (Abschnitt „SCH“ unten).
 
 1. Im Eingangs-Flow `E-R-Rechnung_WGC` die Schritte entfernen, die den Eintrag in der
    Eingangsrechnungsliste auf gruppe_wgc anlegen, die Anlagen hinzufügen und den Eintrag
@@ -207,6 +207,34 @@ Für SHB gibt es `Genehmigung SHB (Monitoring)`. Vorbereitet und noch aus: MEG u
 3. Den alten Flow „Genehmigung WGC“ laufen lassen, bis die offenen Genehmigungen aus der alten
    Liste durch sind, dann ausschalten.
 4. Die alte Liste auf „Lesen“ stellen.
+
+---
+
+## SCH (vorbereitet am 01.12.2026, Start 04.12.2026)
+
+SCH hatte auf der alten Liste zwei Genehmigungsflows: einen für einzelne Personen und einen für
+Gruppen mit fest eingetragenen Namen. Im Monitoring ersetzt beide `Genehmigung SCH (Monitoring)`:
+
+- Empfänger ist, was in „Genehmigung an“ steht, eine Person oder eine M365-Gruppe. Eine Anfrage
+  an die Gruppe ist **eine** Anfrage, das erste Mitglied entscheidet. Wer Mitglied ist, wird in
+  Microsoft 365 gepflegt, im Flow stehen keine Namen.
+- Die Gruppen bietet der Dialog als Knöpfe an. Sie stehen in
+  `monitoring-einstellungen.json` beim Werk unter `genehmiger` (`name`, `mail`), nicht im Code.
+- Eine Anfrage je Rechnung. Die alte Gruppenfreigabe startete je Anhang eine.
+- Titel `SCH | GP-Name | Varialnummer | Rechnungsnummer`, in den Details Kommentar, Lieferant,
+  GP-Name, Kreditorennummer, Varialnummer, Kontierung, Zahlung zum, Bestellnummer, Netto, Brutto.
+
+Zusätzliche Felder aus der alten Liste, nur in `ERAR_SCH`: **Kreditorennummer**, **GP-Name**,
+**Zahlung zum** (`js/bearbeitung.js`, `BH_ZUSATZ`). Statt „KZ Fibu“ hat der Status bei SCH
+zusätzlich **Gebucht** und **Gesperrt**.
+
+CNC und CNC II teilen sich die alte Liste mit SCH und bleiben dort. Ihre Eingangs-Flows und die
+beiden alten Genehmigungsflows bleiben deshalb eingeschaltet. Offene Genehmigungen aus der alten
+Liste laufen dort zu Ende.
+
+Umschalten: `Genehmigung SCH (Monitoring)` und `E-R-Rechnung_SCH (nur Monitoring)` ein, danach
+den alten Eingangs-Flow von SCH aus. Ab dann arbeitet die Buchhaltung neue SCH-Rechnungen nur im
+Monitoring.
 
 ---
 
