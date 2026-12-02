@@ -28,7 +28,7 @@ SHB druckt zwei Konten. Im Fuß steht DE07 8207 0000 0338 6695 00, die Zahlungsa
 
 XRechnung verlangt Ansprechpartner, Telefon und E-Mail (BR-DE-5 bis 7). Steht „Uns. Zeichen“ im Kopf, ist das der Ansprechpartner, Telefon und E-Mail aus dem Kopf gehen dann vor die Stammdaten. Sonst gilt „Vertrieb“ mit Zentrale und sales@shb-guss.de.
 
-Zahlungsbedingung („Zahlungseingang : Bis zum …“, „Zahlungsbedingung: 100 % Vorkasse“, „Payment Terms“, „Receipt of payment“) und Preisstellung kommen in die Hinweise. Die Zeile „Zahlungsbedingung: …“ wird BT-20, das Datum aus „Bis zum“ die Fälligkeit. Steht auf dem Beleg keine Zahlungsbedingung, fehlt beides, und KoSIT meldet BR-CO-25. Dann vor dem Export eintragen.
+Zahlungsbedingung („Zahlungseingang : Bis zum …“, „Zahlungsbedingung: 100 % Vorkasse“, „Payment Terms“, „Receipt of payment“) und Preisstellung kommen in die Hinweise. Die Zeile „Zahlungsbedingung: …“ wird BT-20, das Datum aus „Bis zum“ die Fälligkeit. Steht auf dem Beleg keine Zahlungsbedingung, fehlt beides, und KoSIT meldet BR-CO-25. Das Formular verlangt deshalb ein Fälligkeitsdatum oder eine Zahlungsbedingung (Zeile „Zahlungsbedingung: …“ im Hinweis), sonst bricht der Export ab. Das gilt für alle Werke und für die Mail.
 
 ## Gescannte Belege
 

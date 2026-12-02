@@ -1015,6 +1015,17 @@ function v(id) {
 }
 
 /* ── Validation ── */
+/**
+ * BR-CO-25: Ist ein Betrag zu zahlen, braucht die Rechnung ein Fälligkeitsdatum (BT-9) oder eine
+ * Zahlungsbedingung (BT-20). Gleiche Regel wie der Generator (js/xrechnung.js): Die Bedingung steht
+ * im Hinweis als Zeile „Zahlungsbedingung: …“, eine Lastschrift mit Mandat genügt auch.
+ */
+function _zahlungszielFehlt(data) {
+  const text = data.zahlungsbedingung || ((String(data.notiz || '').match(/^Zahlungsbedingung\s*:\s*(.+)$/m) || [])[1] || '').trim();
+  const lastschrift = String(data.zahlungsart || '') === '59' && !!data.mandatsreferenz;
+  return !data.faelligkeitsdatum && !text && !lastschrift;
+}
+
 function validateForm(data) {
   const errors = [];
 
@@ -1048,6 +1059,12 @@ function validateForm(data) {
   // Rechnungsdaten
   if (!data.rechnungsnummer)  errors.push('Rechnungsnummer');
   if (!data.rechnungsdatum)   errors.push('Rechnungsdatum');
+  // Ohne Fälligkeit und Zahlungsbedingung lehnt KoSIT die Rechnung ab (BR-CO-25). Bleibt nichts zu zahlen
+  // (alles schon gezahlt, BT-113), gilt die Regel nicht.
+  if (_zahlungszielFehlt(data) && typeof calcTotals === 'function'
+      && calcTotals(data.positionen, data.steuerbetrag).grossTotal - (parseFloat(data.gezahlt) || 0) > 0.005) {
+    errors.push('Fälligkeitsdatum oder Zahlungsbedingung (EN 16931, BR-CO-25)');
+  }
 
   // Positionen
   if (data.positionen.length === 0) errors.push('Mindestens eine Position');
@@ -1597,6 +1614,7 @@ function _utf8ToBase64(str) {
 
 function highlightErrors(data) {
   const fields = ['verkaeufer', 'verkaeufer-kontakt', 'kaeufer', 'rechnungsnummer', 'rechnungsdatum'];
+  if (_zahlungszielFehlt(data)) fields.push('faelligkeitsdatum');
   fields.forEach(id => {
     const el = document.getElementById(id);
     if (el && !el.value.trim()) {
