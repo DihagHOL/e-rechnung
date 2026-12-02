@@ -788,12 +788,11 @@ function _monGroup(recs) {
     for (const k of ['buchung', 'manuellePruefungGrund', 'kreditorAktion', 'ustid', 'absenderMail', 'mailVorgang', 'originalName']) {
       if (!primary[k]) { const s = arr.find(r => r[k]); if (s) primary[k] = s[k]; }
     }
-    // Ausgangsrechnungen erzeugt der geprüfte Konverter selbst (EN16931-konform,
-    // vor dem Export self-verified) — sie werden NICHT extern per KoSIT validiert.
-    // Daher als konform behandeln und GoBD-konform setzen; ein evtl. echtes "rot"
-    // (z. B. manuell markiert) bleibt erhalten.
+    // Ausgangsrechnungen: Das gespeicherte Prüfergebnis bleibt, wie es ist. Bis 12/2026 wurde
+    // hier alles außer rot auf grün gesetzt. Dadurch zeigte das Monitoring eine Rechnung mit
+    // Warnungen (gelb) als grün und Rechnungen ohne Prüfung (nur SHB hat einen Flow, der den
+    // Prüfdienst aufruft und den KoSIT-Bericht ablegt) ebenfalls als grün.
     if ((primary.richtung || '').toLowerCase().startsWith('aus')) {
-      if (!/^rot/i.test(primary.konform || '')) primary.konform = 'Gruen';
       primary.gobdArchiviert = true;
     }
     // Bis 10/2026 blieb die Buchung bei gelb und rot auf Automatik. Angezeigt wird die
@@ -1599,6 +1598,9 @@ function _monBuchungText(v) {
 /** Text des Prüfdienstes, wenn er nicht erreichbar war (api/src/functions/intake.js). */
 const MON_PRUEFUNG_OFFEN = 'Prüfung nicht gelaufen (Prüfdienst nicht erreichbar). Buchungsweg unter Vorbehalt. Die IT muss die Prüfung neu anstoßen.';
 
+/** Ausgangsrechnung ohne Prüfung durch den Prüfdienst: kein KoSIT-Bericht in der Bibliothek. */
+const MON_AUSGANG_UNGEPRUEFT = 'Keine Prüfung durch den Prüfdienst, kein KoSIT-Bericht. Der Konverter hat die Rechnung nur selbst beim Export geprüft.';
+
 /** Eingangs-E-Rechnung, deren Prüfung nicht gelaufen ist (Prüfdienst nicht erreichbar)? */
 function _monPruefungOffen(r) {
   if (!r || r.richtung === 'Ausgang') return false;
@@ -1954,7 +1956,7 @@ function _monDetail(r, idx) {
         ['Name', p.name ? t(p.name) + t(_monPartnerQuelle(r, p)) : ''],
         ['Rechnungsmail von', t(r.absenderMail)], ['USt-IdNr.', t(r.ustid)]])
     + block('Beträge', [['Netto', t(_monGeld(r.netto, r))], ['Brutto', t(_monGeld(r.brutto, r))], ['Bestellnummer', t((b && b.bestellnr) || r.bestellnr)]])
-    + block('Prüfung', [['Ergebnis', t(r.konform) + (r.richtung === 'Ausgang' ? ' (Selbstprüfung des Konverters beim Export)' : '')], ['Hinweis', t(_monHinweis(r))], ['Status', t(r.status)],
+    + block('Prüfung', [['Ergebnis', t(r.konform) + (r.richtung === 'Ausgang' && /^ungepr/i.test(r.konform || '') ? ' (' + MON_AUSGANG_UNGEPRUEFT + ')' : '')], ['Hinweis', t(_monHinweis(r))], ['Status', t(r.status)],
         ['Buchung', t(r.buchung) + (r.buchungAlt ? ` (gespeichert: ${t(r.buchungAlt)})` : '')], ['Prüfschritte', t(flags.join('\n'))],
         ['Fehler', t(r.fehler)], ['Als geprüft markiert', geprueft ? t(wer(geprueft)) : ''],
         ['Zweite Prüfung', stand && _monVierAugen(r) ? (stand.zweite ? t(wer(stand.zweite)) : 'noch offen (Vier-Augen-Prinzip)') : ''],
@@ -2533,8 +2535,20 @@ function _monHinweis(r) {
   if (!s && k.startsWith('gel')) return 'Nur Warnungen, die Rechnung ist gültig. Details im Prüfbericht.';
   if (!s && k.startsWith('rot')) return 'Nicht konform. Details im Prüfbericht.';
   if (!s) return '';
+  // Seit 10/2026 trägt jede Meldung ihre Stufe („Warnung: …“, „Fehler: …“). Warnungen sind keine
+  // Fehler: Gibt es nur sie, sagt der Hinweis es wie der Prüfdienst (api/src/hinweis.js). Bei rot
+  // zählen nur die Fehlertexte, sonst deutet eine Regel aus einer Warnung den Hinweis (BR-DE-21).
+  const teile = s.split(' | ').map(t => t.trim());
+  const warn = [...new Set(teile.filter(t => /^Warnung: /.test(t)).map(t => t.slice(9)))];
+  const fehl = teile.filter(t => /^Fehler: /.test(t)).map(t => t.slice(8));
+  if (k.startsWith('gel') && warn.length && !fehl.length) {
+    const erste = warn[0].length > 160 ? warn[0].slice(0, 157) + '…' : warn[0];
+    return `Nur Warnungen, die Rechnung ist gültig: ${erste}` + (warn.length > 1 ? ` (und ${warn.length - 1} weitere)` : '');
+  }
   if (!/BR-[A-Z0-9]|CII-(SR|DT)-/i.test(s)) return _monAlterText(s); // schon Klartext -> so anzeigen
+  const f = fehl.length ? fehl.join(' | ') : s;
   const regeln = [
+    [/BR-CO-25\b/i, 'Weder Fälligkeitsdatum noch Zahlungsbedingung angegeben (BR-CO-25). Eines von beiden fehlt in der Rechnung.'],
     [/BR-CL-18\b/i, 'Positionen ohne USt-Kategorie-Code (BT-151). Der Rechnungssteller muss je Position eine USt-Kategorie angeben.'],
     [/BR-CO-1[0-7]\b/i, 'Rechnerische Summen stimmen nicht zusammen (Netto/USt/Brutto).'],
     [/BR-[A-Z]{1,2}-0[6-9]\b/i, 'USt-Aufschlüsselung passt nicht zu den Positionssummen.'],
@@ -2544,7 +2558,7 @@ function _monHinweis(r) {
     [/CII-(SR|DT)-/i, 'CII-Syntaxfehler (Struktur/Datentyp nicht schemakonform).'],
     [/BR-\d|BR-[A-Z]/i, 'Verstoß gegen EN16931-Geschäftsregeln.'],
   ];
-  for (const [re, text] of regeln) if (re.test(s)) return text;
+  for (const [re, text] of regeln) if (re.test(f)) return text;
   return 'Nicht konform (siehe KoSIT-Bericht).';
 }
 
@@ -2646,6 +2660,7 @@ function _monKonPill(r) {
     return `<span class="pill pill-status" title="${_esc(tip)}">keine E-Rechnung</span>`;
   }
   if (v.startsWith('ungepr')) {
+    if (r.richtung === 'Ausgang') return `<span class="pill pill-status" title="${_esc(MON_AUSGANG_UNGEPRUEFT)}">ungeprüft</span>`;
     return _monPruefungOffen(r) ? `<span class="pill pill-bad" title="${_esc(MON_PRUEFUNG_OFFEN)}">ungeprüft</span>`
       : `<span class="pill pill-status" title="Die Prüfung ist nicht gelaufen">ungeprüft</span>`;
   }
@@ -2915,5 +2930,5 @@ if (typeof module !== 'undefined' && module.exports) {
     _monPartnerSicher, _monZeit, _monSortVal, _monMatchBase, _monMatchFlag, _monMitNeuenSpalten, _monLibErlaubt, _monIstMahnung,
     _monMarkierungAnwenden, _monKeineRechnung, _monPasstRichtung, _monMarkKnopf,
     _monLibsZumAktualisieren, _monDateienTauschen, _monBuchungText, _monPruefungOffen, _monBankKlaeren, _monVierAugen, _monPruefStand,
-    _monErledigt, _monErledigtZelle, _monAlterText, _monZelle, _monGelesen, _monDatenKnopf };
+    _monErledigt, _monErledigtZelle, _monAlterText, _monZelle, _monGelesen, _monDatenKnopf, _monKonPill };
 }

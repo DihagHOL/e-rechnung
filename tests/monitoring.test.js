@@ -340,6 +340,22 @@ gleich(M._monHinweis({ konform: 'Gelb - Warnungen', meldung: 'Warnungen: [BR-DE-
 gleich(M._monHinweis({ konform: 'Gruen - KoSIT ok', meldung: 'Materielle Abweichung', rueckfrage: true }), 'Materielle Abweichung', 'Grund der Rückfrage');
 gleich(M._monHinweis({ konform: 'Gruen - KoSIT ok', meldung: 'Sonstiges' }), '', 'grün ohne Rückfrage ohne Hinweis');
 
+// Ausgang: Das gespeicherte Prüfergebnis bleibt. Bis 12/2026 wurde alles außer rot grün gesetzt,
+// auch gelb (Warnungen) und ungeprüft (kein KoSIT-Bericht).
+const ausKonform = k => M._monGroup([M._monMap({ id: 'x', createdDateTime: '2026-11-26T15:00:00Z' },
+  { FileLeafRef: '2600718_20261119.pdf', Title: '2600718', Konformitaet: k }, { id: 'L9', werk: 'SHB', richtung: 'Ausgang' })])[0].konform;
+gleich(['Gruen - KoSIT ok', 'Gelb - Warnungen', 'Rot - Fehler', 'Ungeprueft'].map(ausKonform),
+  ['Gruen - KoSIT ok', 'Gelb - Warnungen', 'Rot - Fehler', 'Ungeprueft'], 'Ausgang: Prüfergebnis bleibt, wie gespeichert');
+const pillText = r => (M._monKonPill(r).match(/>([^<]+)</) || [])[1];
+gleich(['Gelb - Warnungen', 'Rot - Fehler', 'Ungeprueft', 'Gruen - KoSIT ok'].map(k => pillText({ richtung: 'Ausgang', konform: k })),
+  ['gelb', 'rot', 'ungeprüft', 'grün'], 'Ausgang: Abzeichen je Ergebnis');
+gleich(/kein KoSIT-Bericht/.test(M._monKonPill({ richtung: 'Ausgang', konform: 'Ungeprueft' })), true, 'Ausgang ungeprüft: Tooltip nennt den fehlenden Bericht');
+const warnMeldung = 'Warnung: Business process MUST be provided. | Warnung: [BR-DE-21] Das Element "Specification identifier" (BT-24) soll syntaktisch der Kennung des Standards XRechnung entsprechen.';
+gleich(M._monHinweis({ konform: 'Gelb - Warnungen', meldung: warnMeldung }),
+  'Nur Warnungen, die Rechnung ist gültig: Business process MUST be provided. (und 1 weitere)', 'gelb mit Stufen: Warnungen, kein Regelverstoß');
+const fehlerMeldung = 'Fehler: [BR-CO-25]-In case the Amount due for payment (BT-115) is positive, either the Payment due date (BT-9) or the Payment terms (BT-20) shall be present. | ' + warnMeldung;
+gleich(/^Weder Fälligkeitsdatum noch Zahlungsbedingung/.test(M._monHinweis({ konform: 'Rot - Fehler', meldung: fehlerMeldung })), true, 'rot: Regel aus dem Fehler, nicht aus der Warnung');
+
 // Formatmangel: bei Kleinbeträgen kein Mangel
 gleich(M._monFormatmangel({ formatmangel: true, brutto: 900 }), true, 'Formatmangel über 250 €');
 gleich(M._monFormatmangel({ formatmangel: true, brutto: 180.5 }), false, 'kein Formatmangel beim Kleinbetrag');
