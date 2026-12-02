@@ -8,7 +8,8 @@ const vm = require('vm');
 const ctx = { console: { log() {}, warn() {}, error() {} }, window: {}, Math, Date, JSON, RegExp, String, Number, Array, Object, Set, Map, parseFloat, parseInt, isNaN };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/parser.js'), 'utf8')
-  + '\nthis.eis = extractEis; this.istEis = _isEisInvoice; this.mail = _eisKontaktMail; this.nurInland = werkNurInland; this.unterschrift = werkDrittlandUnterschrift;', ctx);
+  + '\nthis.eis = extractEis; this.istEis = _isEisInvoice; this.mail = _eisKontaktMail; this.nurInland = werkNurInland; this.unterschrift = werkDrittlandUnterschrift;'
+  + '\nthis.adresse = _eisAdresse; this.werkErkennen = _detectCompany; this.formel = werkMailGrussformel; this.absender = werkMailAbsenderUnterschrift;', ctx);
 
 let n = 0;
 const gleich = (ist, soll, m) => { assert.deepStrictEqual(ist, soll, m + ': ' + JSON.stringify(ist)); n++; };
@@ -185,5 +186,36 @@ gleich(ctx.mail('Einzelname'), '', 'ohne Vornamen keine Mail');
 gleich([ctx.nurInland('EIS'), ctx.nurInland('eis'), ctx.nurInland('ZAI')], [true, true, false], 'nur Inland bei EIS');
 
 gleich([ctx.unterschrift('EIS'), ctx.unterschrift('EWA'), ctx.unterschrift('ZAI')], [true, false, false], 'unterschriebenes Original nur bei EIS');
+
+// Anschrift im Vereinigten Königreich: Postleitzahl in eigener Zeile oder hinter dem Ort, Ort über mehrere Zeilen
+const uk = (zeilen) => { const a = ctx.adresse(zeilen); return [a.kaeufer, a.kaeuferstrasse, a.kaeuferplz, a.kaeuferstadt, a.kaeuferland]; };
+gleich(uk(['Muster Engines Ltd.', 'Yarm Road', 'DARLINGTON', 'DL1 4PW', 'UNITED KINGDOM']),
+  ['Muster Engines Ltd.', 'Yarm Road', 'DL1 4PW', 'DARLINGTON', 'GB'], 'britische Postleitzahl in eigener Zeile');
+gleich(uk(['Muster Engines Ltd.', 'Yarm Road', 'DARLINGTON DL1 4PW', 'UNITED KINGDOM']),
+  ['Muster Engines Ltd.', 'Yarm Road', 'DL1 4PW', 'DARLINGTON', 'GB'], 'Ort und Postleitzahl in einer Zeile');
+gleich(uk(['Muster Turbo Ltd', 'St Andrews Road', 'Huddersfield', 'West Yorkshire HD1 6RA', 'UNITED KINGDOM']),
+  ['Muster Turbo Ltd', 'St Andrews Road', 'HD1 6RA', 'Huddersfield West Yorkshire', 'GB'], 'Ort und Grafschaft');
+gleich(uk(['Muster Engines Ltd.', 'Royal Oak Way South', 'Daventry', 'Northamptonshire', 'NN11 8NU', 'UNITED KINGDOM']),
+  ['Muster Engines Ltd.', 'Royal Oak Way South', 'NN11 8NU', 'Daventry Northamptonshire', 'GB'], 'Grafschaft zwischen Ort und Postleitzahl');
+gleich(uk(['Muster BV', 'Dorpsstraat 1', '1234 AB Utrecht', 'NIEDERLANDE']), ['Muster BV', 'Dorpsstraat 1', '1234 AB', 'Utrecht', 'NL'], 'niederländische Postleitzahl');
+gleich(uk(['Muster Sp. z o.o.', 'ul. Testowa 5', '12-345 Warszawa', 'POLEN']), ['Muster Sp. z o.o.', 'ul. Testowa 5', '12-345', 'Warszawa', 'PL'], 'polnische Postleitzahl');
+gleich(uk(['Musterbremsen GmbH', 'Werkstraße 7', '12345 Musterstadt']), ['Musterbremsen GmbH', 'Werkstraße 7', '12345', 'Musterstadt', 'DE'], 'deutsche Anschrift unverändert');
+
+// Werk des Belegs: Der Aussteller steht im Fuß. Ein Kunde aus dem Konzern im Anschriftfenster ändert das Werk nicht.
+const anSHB = ['SHB Stahl- und Hartgusswerk Bösdorf GmbH', 'Musterweg 1', '04571 Rötha', ...FUSS].join(NL);
+gleich(ctx.werkErkennen(anSHB, FUSS.join(NL)).gesellschaft, 'EIS', 'Rechnung von Gienanth an SHB bleibt EIS');
+gleich(ctx.werkErkennen(anSHB).gesellschaft, 'SHB', 'ohne Fußtext gilt der erste Treffer wie bisher');
+const fussSHB = ['Handelsregister Amtsgericht Chemnitz', 'shb-guss.de Stahl- und Hartgusswerk Bösdorf GmbH'].join(NL);
+gleich(ctx.werkErkennen(['DIHAG Gienanth GmbH Kunde', 'dihag-gienanth.com', fussSHB].join(NL), fussSHB).gesellschaft, 'SHB', 'Rechnung von SHB: der Fuß gehört SHB');
+gleich(ctx.werkErkennen('Rechnung ohne bekannten Aussteller', 'Fuß'), null, 'kein Werk erkannt');
+
+// Rechnungsmail EIS: Schlussformel und Unterschrift des Absenders
+gleich([ctx.formel('EIS'), ctx.formel('SHB')], ['Freundliche Grüße', 'Mit freundlichen Grüßen'], 'Schlussformel nur bei EIS');
+gleich([...ctx.absender('EIS', 'Muster, Erika', 'erika.muster@dihag-gienanth.com')],
+  ['Erika Muster', 'DIHAG Gienanth GmbH', 'Tel.: +49 6351 408-0', 'erika.muster@dihag-gienanth.com'], 'Name aus „Nachname, Vorname“');
+gleich(ctx.absender('EIS', 'Erika Muster', 'erika.muster@dihag-gienanth.com')[0], 'Erika Muster', 'Name „Vorname Nachname“');
+gleich(ctx.absender('EIS', 'erika.muster@dihag-gienanth.com', 'erika.muster@dihag-gienanth.com')[0], 'DIHAG Gienanth GmbH', 'Adresse als Anzeigename: ohne Namenszeile');
+gleich([...ctx.absender('EIS', 'Muster, Erika', '')], [], 'ohne Adresse keine Absender-Unterschrift');
+gleich([...ctx.absender('SHB', 'Muster, Erika', 'erika.muster@werk.example')], [], 'andere Werke behalten den Ansprechpartner');
 
 console.log(`eis-ausgang: ${n} Prüfungen grün`);

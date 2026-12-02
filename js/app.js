@@ -304,7 +304,7 @@ function fillFormFromExtracted(data) {
   _anlagen = [];
   _anlagenZeigen();
   ['bestellnummer', 'lieferscheinnummer', 'kundennummer', 'lieferantennummer', 'vorrechnungsnummer',
-    'vorrechnungsdatum', 'steuerbetrag-original', 'kaeufer-email', 'gezahlt', 'kaeufer-zusatz'].forEach(id => {
+    'vorrechnungsdatum', 'steuerbetrag-original', 'kaeufer-email', 'kaeufer-email-cc', 'gezahlt', 'kaeufer-zusatz'].forEach(id => {
     const el = document.getElementById(id);
     if (el) { el.value = ''; el.classList.remove('autofilled'); }
   });
@@ -530,11 +530,16 @@ async function _kundenMailVorschlagen(data) {
   if (typeof kundenMailFinden !== 'function') return;
   // Auch wenn die Adresse aus dem PDF kommt: Export und Mail gleichen sie mit dem Register ab
   const k = await _kundenMailsLaden();
-  if (!el || el.value.trim() || v('leitwegid')) return;
+  if (!el || v('leitwegid')) return;
   const e = kundenMailFinden(k.eintraege, {
     gesellschaft: v('gesellschaft') || data.gesellschaft, kundennummer: data.kundennummer,
     kaeufervat: data.kaeufervat, kaeufer: data.kaeufer,
   });
+  // Kopie (Cc) des Kunden: nur zur gemerkten Adresse, nie zu einer anderen aus dem PDF
+  const feldCc = document.getElementById('kaeufer-email-cc');
+  const gleicheAdresse = e && kundenMailListe(el.value).join(';').toLowerCase() === kundenMailListe(e.mail).join(';').toLowerCase();
+  if (feldCc && e && e.cc && !feldCc.value.trim() && (!el.value.trim() || gleicheAdresse)) feldCc.value = e.cc;
+  if (el.value.trim()) return;
   if (!e) {
     if (hinweis) hinweis.textContent = 'Für diesen Kunden ist noch keine Rechnungsadresse gemerkt. Bitte das Rechnungspostfach des Kunden eintragen, die App merkt es sich beim Export.';
     return;
@@ -956,6 +961,7 @@ function collectFormData() {
     kaeuferland:       v('kaeufer-land') || 'DE',
     leitwegid:         v('leitwegid'),
     kaeufermail:       v('kaeufer-email'),
+    kaeufermailCc:     v('kaeufer-email-cc'),
     kaeufervat:        v('kaeufer-vat'),
     // Lieferanschrift (optional, BG-13)
     lieferName:        v('liefer-name'),
@@ -1035,6 +1041,7 @@ function validateForm(data) {
     errors.push('Rechnungsempfänger: Leitweg-ID oder E-Mail (elektronische Adresse)');
   if (typeof kundenMailGueltig === 'function') {
     if (data.kaeufermail && !kundenMailGueltig(data.kaeufermail)) errors.push('Rechnungsempfänger: E-Mail ist keine gültige Adresse');
+    if (data.kaeufermailCc && !kundenMailGueltig(data.kaeufermailCc)) errors.push('Rechnungsempfänger: Kopie (Cc) ist keine gültige Adresse');
     if (data.verkaeuferemail && !kundenMailGueltig(data.verkaeuferemail)) errors.push('Rechnungssteller: E-Mail ist keine gültige Adresse');
   }
 
@@ -1371,9 +1378,11 @@ async function createInvoiceMail() {
       showLoading(true, 'Entwurf wird in Outlook erstellt …');
       try {
         const draft = await _createOutlookDraft(mailToken, data, subject, body, attachments);
+        if (typeof _absenderUnterschriftSetzen === 'function') await _absenderUnterschriftSetzen(mailToken, draft, data, grossTotal);
         showLoading(false);
         const offen = draft.webLink ? _outlookTabZeigen(outlook, draft.webLink) : (_outlookTabSchliessen(outlook), false);
-        const text = `E-Mail-Entwurf in Outlook erstellt (Ordner „Entwürfe").` + (data.kaeufermail ? '' : ' Bitte Empfänger ergänzen.');
+        const text = `E-Mail-Entwurf in Outlook erstellt (Ordner „Entwürfe"). Weitere Dateien, etwa Lieferdokumente, lassen sich dort anhängen.`
+          + (data.kaeufermail ? '' : ' Bitte Empfänger ergänzen.');
         if (offen || !draft.webLink) showToast(text, 'success');
         else showToast(text + ' Der Browser hat das Outlook-Fenster blockiert.', 'warn',
           { text: 'In Outlook öffnen', klick: () => window.open(draft.webLink, '_blank', 'noopener') });
@@ -1440,6 +1449,40 @@ function _mailEmpfaenger(data) {
   return typeof kundenMailListe === 'function' ? kundenMailListe(data.kaeufermail) : (data.kaeufermail ? [data.kaeufermail] : []);
 }
 
+/** Kopie der Rechnungsmail (Cc): weitere Empfänger des Kunden, nur für die Mail, nicht in der E-Rechnung. */
+function _mailEmpfaengerCc(data) {
+  return typeof kundenMailListe === 'function' ? kundenMailListe(data.kaeufermailCc) : [];
+}
+
+/**
+ * Unterschrift mit den Angaben des Absenders (Werke mit Registry _mailAbsender, EIS): Name und Adresse stehen
+ * im Entwurf als Absender, den Graph beim Anlegen einträgt. Misslingt das Lesen oder Schreiben, bleibt die
+ * Unterschrift mit dem Ansprechpartner der Rechnung stehen.
+ */
+async function _absenderUnterschriftSetzen(token, draft, data, grossTotal) {
+  try {
+    if (!draft || !draft.id || typeof werkMailAbsenderUnterschrift !== 'function') return;
+    const adresse = 'https://graph.microsoft.com/v1.0/me/messages/' + encodeURIComponent(draft.id);
+    let absender = draft.from || draft.sender;
+    if (!absender || !(absender.emailAddress || {}).address) {
+      const lesen = await fetch(adresse + '?$select=from,sender', { headers: { 'Authorization': 'Bearer ' + token } });
+      if (lesen.ok) { const j = await lesen.json(); absender = j.from || j.sender; }
+    }
+    const von = (absender || {}).emailAddress || {};
+    const zeilen = werkMailAbsenderUnterschrift(data.gesellschaft, von.name, von.address);
+    if (!zeilen.length) return;
+    const { body } = _mailSubjectBody(data, grossTotal, true, zeilen);
+    const resp = await fetch(adresse, {
+      method:  'PATCH',
+      headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ body: { contentType: 'Text', content: body } }),
+    });
+    if (!resp.ok) console.warn('Unterschrift des Absenders nicht gesetzt:', resp.status);
+  } catch (e) {
+    console.warn('Unterschrift des Absenders nicht gesetzt:', e);
+  }
+}
+
 /** Erstellt einen Outlook-Entwurf mit Anhang direkt im Postfach (Graph). */
 async function _createOutlookDraft(token, data, subject, body, attachments) {
   // Werke mit eigenem Rechnungspostfach (EWA: invoicing@): Absender ist das Postfach.
@@ -1450,6 +1493,7 @@ async function _createOutlookDraft(token, data, subject, body, attachments) {
     subject,
     body: { contentType: 'Text', content: body },
     toRecipients: _mailEmpfaenger(data).map(address => ({ emailAddress: { address, name: data.kaeufer || undefined } })),
+    ccRecipients: _mailEmpfaengerCc(data).map(address => ({ emailAddress: { address } })),
     attachments: attachments.map(a => ({
       '@odata.type': '#microsoft.graph.fileAttachment',
       name:         a.filename,
@@ -1470,7 +1514,7 @@ async function _createOutlookDraft(token, data, subject, body, attachments) {
 }
 
 /** Betreff + Textvorlage für die Rechnungsmail. */
-function _mailSubjectBody(data, grossTotal, useZugferd) {
+function _mailSubjectBody(data, grossTotal, useZugferd, absenderZeilen) {
   const datum  = data.rechnungsdatum ? new Date(data.rechnungsdatum).toLocaleDateString('de-DE') : '';
   const betrag = (grossTotal || 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const formatLabel = useZugferd ? 'ZUGFeRD (PDF mit eingebettetem XML)' : 'XRechnung (XML)';
@@ -1482,7 +1526,9 @@ function _mailSubjectBody(data, grossTotal, useZugferd) {
   // darunter das Versandpostfach des Werks, ohne eines die Kontakt-Mail aus der Rechnung.
   const gruss = typeof werkMailGruss === 'function' ? werkMailGruss(data.gesellschaft) : [];
   const grussMail = (typeof werkVersandPostfach === 'function' && werkVersandPostfach(data.gesellschaft)) || data.verkaeuferemail;
-  const unterschrift = gruss.length
+  const formel = typeof werkMailGrussformel === 'function' ? werkMailGrussformel(data.gesellschaft) : 'Mit freundlichen Grüßen';
+  const unterschrift = (absenderZeilen && absenderZeilen.length) ? absenderZeilen.join('\n')
+    : gruss.length
     ? gruss.join('\n') + (grussMail ? '\n' + grussMail : '')
     : `${data.verkaeufkontakt || ''}\n${data.verkaeufer}${data.verkaeuftel ? '\nTel.: ' + data.verkaeuftel : ''}${data.verkaeuferemail ? '\n' + data.verkaeuferemail : ''}`;
   const body =
@@ -1492,7 +1538,7 @@ anbei erhalten Sie unsere Rechnung ${data.rechnungsnummer}${datum ? ' vom ' + da
 
 Die Rechnung liegt als ${formatLabel} gemäß EN 16931 bei.
 
-Mit freundlichen Grüßen
+${formel}
 ${unterschrift}`;
 
   return { subject, body };
@@ -1509,6 +1555,7 @@ function _buildInvoiceEml(data, subject, body, attachments) {
   const lines = [];
   // Kein From: → Outlook nutzt das Standardkonto des Benutzers
   lines.push(`To: ${_mailEmpfaenger(data).map(m => _emlAddr(data.kaeufer, m)).join(', ')}`);
+  if (_mailEmpfaengerCc(data).length) lines.push(`Cc: ${_mailEmpfaengerCc(data).join(', ')}`);
   lines.push(`Subject: =?UTF-8?B?${_utf8ToBase64(subject)}?=`);
   lines.push('X-Unsent: 1');
   lines.push('MIME-Version: 1.0');

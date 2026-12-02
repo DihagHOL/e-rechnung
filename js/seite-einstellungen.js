@@ -47,18 +47,19 @@ function renderKundenMails() {
   const q = (document.getElementById('km-suche').value || '').trim().toLowerCase();
   const alle = _editKm.eintraege.map((e, i) => ({ e, i }))
     .sort((a, b) => (a.e.werk || '').localeCompare(b.e.werk || '') || (a.e.name || '').localeCompare(b.e.name || ''));
-  const zeilen = q ? alle.filter(({ e }) => [e.werk, e.kundennummer, e.name, e.mail, e.vat, e.betreff].join(' ').toLowerCase().includes(q)) : alle;
+  const zeilen = q ? alle.filter(({ e }) => [e.werk, e.kundennummer, e.name, e.mail, e.cc, e.vat, e.betreff].join(' ').toLowerCase().includes(q)) : alle;
   body.innerHTML = zeilen.length ? zeilen.map(({ e, i }) => `
     <tr>
       <td><span class="format-tag ${e.werk === 'WGC' || e.werk === 'SHB' ? e.werk.toLowerCase() : ''}" style="font-size:11px;">${esc(e.werk || 'alle')}</span></td>
       <td>${esc(e.kundennummer || '')}</td>
       <td>${esc(e.name || '')}${e.vat ? `<br><small>${esc(e.vat)}</small>` : ''}</td>
       <td>${esc(e.mail || '')}${e.mail ? '' : '<small>aus dem Beleg</small>'}</td>
+      <td>${esc(e.cc || '')}</td>
       <td>${esc(e.betreff || '')}</td>
       <td class="km-am" title="${esc(e.von || '')}">${esc(_kmDatum(e.am))}${e.von ? '<br>' + esc(e.von.split('@')[0]) : ''}</td>
       <td><button class="btn btn-danger btn-sm" title="Entfernen" data-km-entfernen="${i}">✕</button></td>
     </tr>`).join('')
-    : `<tr><td colspan="7" class="upn-empty">${q ? 'Kein Treffer.' : 'Noch keine Rechnungsadresse gemerkt.'}</td></tr>`;
+    : `<tr><td colspan="8" class="upn-empty">${q ? 'Kein Treffer.' : 'Noch keine Rechnungsadresse gemerkt.'}</td></tr>`;
   document.getElementById('km-anzahl').textContent = `${_editKm.eintraege.length} Kunden`;
   const sel = document.getElementById('km-neu-werk');
   if (sel && !sel.options.length) sel.innerHTML = WERKE_ALL.map(([c]) => `<option value="${c}">${c}</option>`).join('');
@@ -72,7 +73,7 @@ function _kmEinfuegen(neu) {
   const eintrag = { vat: '', ...neu, am: new Date().toISOString(), von: user.username || '' };
   if (idx >= 0) {
     // Leere Felder (etwa eine Zeile nur mit Betreff) lassen die vorhandenen Werte stehen
-    for (const k of ['vat', 'name', 'mail', 'betreff']) if (!eintrag[k]) delete eintrag[k];
+    for (const k of ['vat', 'name', 'mail', 'cc', 'betreff']) if (!eintrag[k]) delete eintrag[k];
     _editKm.eintraege[idx] = { ..._editKm.eintraege[idx], ...eintrag };
   } else _editKm.eintraege.push(eintrag);
 }
@@ -82,12 +83,14 @@ function kmHinzufuegen() {
   const kundennummer = document.getElementById('km-neu-nr').value.trim();
   const name = document.getElementById('km-neu-name').value.trim();
   const mail = document.getElementById('km-neu-mail').value.trim();
+  const cc = document.getElementById('km-neu-cc').value.trim();
   const betreff = document.getElementById('km-neu-betreff').value.trim();
   if (!kundennummer && !name) { showToast('Bitte Kunden-Nr. oder Namen angeben.', 'error'); return; }
   if (!mail && !betreff) { showToast('Bitte Rechnungsadresse oder Betreff angeben.', 'error'); return; }
   if (mail && !kundenMailGueltig(mail)) { showToast('Ungültige E-Mail-Adresse.', 'error'); return; }
-  _kmEinfuegen(Object.assign({ werk, kundennummer, name, mail }, betreff ? { betreff } : {}));
-  ['km-neu-nr', 'km-neu-name', 'km-neu-mail', 'km-neu-betreff'].forEach(id => { document.getElementById(id).value = ''; });
+  if (cc && (!mail || !kundenMailGueltig(cc))) { showToast('Die Kopie (Cc) braucht eine Rechnungsadresse und gültige Adressen.', 'error'); return; }
+  _kmEinfuegen(Object.assign({ werk, kundennummer, name, mail }, betreff ? { betreff } : {}, cc ? { cc: kundenMailListe(cc).join('; ') } : {}));
+  ['km-neu-nr', 'km-neu-name', 'km-neu-mail', 'km-neu-cc', 'km-neu-betreff'].forEach(id => { document.getElementById(id).value = ''; });
   _kmGeaendert = true;
   renderKundenMails();
   updateHint('ungespeicherte Änderungen');

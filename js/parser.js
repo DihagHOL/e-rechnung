@@ -138,6 +138,10 @@ const _COMPANY_REGISTRY = {
     _manuell: { iban: 'DE84540519900007044100', bic: 'MALADE51ROK' },
     _nurInland: true,
     _drittlandUnterschrift: true,   // Drittland nur mit unterschriebenem Original (Präferenzangaben)
+    // Rechnungsmail (Vertriebsinnendienst, 02.12.2026): „Freundliche Grüße“, darunter Name und Adresse des
+    // Absenders statt des Ansprechpartners aus der Rechnung (die Telefonnummer ist die Zentrale)
+    _mailGrussformel: 'Freundliche Grüße',
+    _mailAbsender: { telefon: '+49 6351 408-0' },
     _aktiv: true,
   },
   DSO: _werkGeruest('DSO'),
@@ -233,21 +237,22 @@ const _COMPANY_REGISTRY = {
  * Erkennt den Rechnungssteller anhand des PDF-Volltexts.
  * Gibt die Registry-Daten (ohne _detect) zurück oder null.
  */
-function _detectCompany(fullText) {
-  for (const [key, entry] of Object.entries(_COMPANY_REGISTRY)) {
-    // Skelett-/inaktive Werke überspringen (kein _detect oder _aktiv:false)
-    if (entry._aktiv === false || !entry._detect) continue;
-    if (entry._detect.test(fullText)) {
-      // Interne Felder (_detect, _aktiv, _werk, …) nicht ins Ergebnis
-      const data = {};
-      for (const [k, v] of Object.entries(entry)) if (!k.startsWith('_')) data[k] = v;
-      // Registry-Schlüssel = Werk-Kürzel (WGC/SHB/ZAI…) → als Gesellschaft mitgeben,
-      // damit der manuelle Konverter die Ausgangsrechnung ins richtige AR_<Werk> legt.
-      data.gesellschaft = key;
-      return data;
-    }
-  }
-  return null;
+function _detectCompany(fullText, footerText) {
+  // Skelett-/inaktive Werke überspringen (kein _detect oder _aktiv:false)
+  const treffer = Object.entries(_COMPANY_REGISTRY)
+    .filter(([, entry]) => entry._aktiv !== false && entry._detect && entry._detect.test(fullText));
+  if (!treffer.length) return null;
+  // Mehrere Werke im Text: Der Aussteller steht im Rechnungsfuß, der Kunde in der Anschrift oben.
+  // Eine Rechnung von Gienanth an SHB nennt SHB im Anschriftfenster, der Fuß gehört Gienanth.
+  const imFuss = treffer.filter(([, entry]) => footerText && entry._detect.test(footerText));
+  const [key, entry] = (imFuss.length ? imFuss : treffer)[0];
+  // Interne Felder (_detect, _aktiv, _werk, …) nicht ins Ergebnis
+  const data = {};
+  for (const [k, v] of Object.entries(entry)) if (!k.startsWith('_')) data[k] = v;
+  // Registry-Schlüssel = Werk-Kürzel (WGC/SHB/ZAI…) → als Gesellschaft mitgeben,
+  // damit der manuelle Konverter die Ausgangsrechnung ins richtige AR_<Werk> legt.
+  data.gesellschaft = key;
+  return data;
 }
 
 /**
@@ -363,7 +368,7 @@ function extractInvoiceDataFromItems(allItems) {
   // Bekannten Rechnungssteller erkennen → kanonische Stammdaten überschreiben.
   // IBAN/BIC sind hiervon AUSGENOMMEN: sie stammen aus dem Rechnungsfuß, weil
   // WGC je nach Factoring zwei verschiedene Bankkonten (IBANs) verwendet.
-  const company = _detectCompany(fullText);
+  const company = _detectCompany(fullText, footerText);
   if (company) {
     const extractedIban = result.iban;
     const extractedBic  = result.bic;
@@ -1990,6 +1995,30 @@ function werkMailGruss(werk) {
   return (e && Array.isArray(e._mailGruss)) ? e._mailGruss.slice() : [];
 }
 
+/** Schlussformel der Rechnungsmail (Registry _mailGrussformel), sonst „Mit freundlichen Grüßen“. */
+function werkMailGrussformel(werk) {
+  const e = _COMPANY_REGISTRY[String(werk || '').toUpperCase()];
+  return (e && e._mailGrussformel) || 'Mit freundlichen Grüßen';
+}
+
+/**
+ * Unterschrift der Rechnungsmail mit den Angaben dessen, der die Mail verschickt (Registry _mailAbsender),
+ * statt des Ansprechpartners aus der Rechnung. name ist der Anzeigename des Postfachs („Nachname, Vorname“
+ * oder „Vorname Nachname“), mail die Adresse des Postfachs. Gibt die Zeilen zurück, [] ohne Absender-Angaben
+ * oder bei einem Werk ohne diese Regel (dann gilt die Unterschrift mit dem Ansprechpartner).
+ */
+function werkMailAbsenderUnterschrift(werk, name, mail) {
+  const e = _COMPANY_REGISTRY[String(werk || '').toUpperCase()];
+  const regel = e && e._mailAbsender;
+  const adresse = String(mail || '').trim();
+  if (!regel || !adresse) return [];
+  let n = String(name || '').trim();
+  const komma = n.match(/^([^,]+),\s*(.+)$/);
+  if (komma) n = komma[2].trim() + ' ' + komma[1].trim();
+  if (n.includes('@')) n = '';
+  return [n, e.verkaeufer, regel.telefon ? 'Tel.: ' + regel.telefon : '', adresse].filter(Boolean);
+}
+
 /** Braucht eine Drittlandrechnung des Werks das unterschriebene Original (Registry _drittlandUnterschrift)? */
 function werkDrittlandUnterschrift(werk) {
   const e = _COMPANY_REGISTRY[String(werk || '').toUpperCase()];
@@ -2053,6 +2082,31 @@ function stammdatenFuerWerk(werk, beleg, manuell) {
   return s;
 }
 
+// Britische Postleitzahl (Outward + Inward Code): DL1 4PW, CV21 2DX, SW1A 1AA
+const _PLZ_UK = /[A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2}/;
+const _PLZ_REST = /\s+(\S.*)$/;       // Ort hinter der Postleitzahl
+const _PLZ_DAVOR = /^(.+?)[,\s]+/;   // Ort vor der Postleitzahl
+
+/**
+ * Zeile mit Postleitzahl: { plz, stadt, uk } oder null. stadt ist leer, wenn die Zeile nur
+ * die Postleitzahl trägt (britische Anschrift: Ort davor, Postleitzahl allein in der Zeile).
+ */
+function _plzZeile(zeile) {
+  const z = String(zeile || '').trim();
+  let m;
+  if ((m = z.match(new RegExp('^(' + _PLZ_UK.source + ')$')))) return { plz: m[1], stadt: '', uk: true };
+  if ((m = z.match(new RegExp('^(' + _PLZ_UK.source + ')' + _PLZ_REST.source)))) return { plz: m[1], stadt: m[2], uk: true };
+  if ((m = z.match(new RegExp(_PLZ_DAVOR.source + '(' + _PLZ_UK.source + ')$')))) return { plz: m[2], stadt: m[1], uk: true };
+  if ((m = z.match(/^(\d{4}\s?[A-Z]{2})\s+(\S.*)$/))) return { plz: m[1], stadt: m[2] };       // Niederlande
+  if ((m = z.match(/^(\d{2}-\d{3})\s+(\S.*)$/))) return { plz: m[1], stadt: m[2] };            // Polen
+  if ((m = z.match(/^((?:\d{4,6}|\d{3}\s\d{2}))\s+(\S.*)$/))) return { plz: m[1], stadt: m[2] };
+  if (/\d{3}[- ]?\d{2,4}$/.test(z) && (m = z.match(/^(.+?)[,\s]+([A-Z]{0,2}\s?\d{3,6}(?:-\d{3,4})?)$/))) return { plz: m[2].trim(), stadt: m[1] };
+  return null;
+}
+
+// Zeile, die nach Straße aussieht: mit Hausnummer oder einem der üblichen Wörter
+const _STRASSE = /\d|\b(?:Road|Street|Lane|Way|Avenue|Drive|Park|Close|Square|Court|Place|Estate|Straße|Strasse|Str\.|Weg|Platz|Allee|Ring|Gasse|Damm|Ufer|Chaussee)\b/i;
+
 /**
  * Anschrift aus den Kopfzeilen: Name (eine oder mehrere Zeilen), Straße,
  * PLZ und Ort, im Ausland zuletzt das Land in Großbuchstaben.
@@ -2062,19 +2116,26 @@ function _eisAdresse(zeilen) {
   const a = zeilen.slice();
   if (!a.length) return r;
   const letzte = a[a.length - 1];
-  if (a.length > 2 && /^[A-ZÄÖÜ][A-ZÄÖÜ .]{1,30}$/.test(letzte)) { r.kaeuferland = _countryCode(letzte); a.pop(); }
+  if (a.length > 2 && /^[A-ZÄÖÜ][A-ZÄÖÜ .]{1,30}$/.test(letzte) && !_plzZeile(letzte)) { r.kaeuferland = _countryCode(letzte); a.pop(); }
   else r.kaeuferland = 'DE';
   let iOrt = -1;
   for (let i = a.length - 1; i > 0; i--) {
-    if (/^(?:\d{4,6}|\d{3}\s\d{2})\s+\S/.test(a[i]) || /\d{3}[- ]?\d{2,4}$/.test(a[i])) { iOrt = i; break; }
+    if (_plzZeile(a[i])) { iOrt = i; break; }
   }
   if (iOrt < 0) iOrt = a.length - 1;
-  const ort = a[iOrt];
-  const m = ort.match(/^((?:\d{4,6}|\d{3}\s\d{2}))\s+(.+)$/) || ort.match(/^(.+?)[,\s]+([A-Z]{0,2}\s?\d{3,6}(?:-\d{3,4})?)$/);
-  if (m && /^\d/.test(m[1])) { r.kaeuferplz = m[1]; r.kaeuferstadt = m[2]; }
-  else if (m) { r.kaeuferstadt = m[1]; r.kaeuferplz = m[2].trim(); }
-  else r.kaeuferstadt = ort;
-  if (iOrt >= 2) { r.kaeuferstrasse = a[iOrt - 1]; r.kaeufer = a.slice(0, iOrt - 1).join(' '); }
+  const p = _plzZeile(a[iOrt]);
+  if (p) { r.kaeuferplz = p.plz; r.kaeuferstadt = p.stadt; }
+  else r.kaeuferstadt = a[iOrt];
+  if (p && (p.uk || !p.stadt)) {
+    // Britische Anschrift: Straße, dann Ort (auch Grafschaft) vor und hinter der Postleitzahl
+    let iStr = -1;
+    for (let i = iOrt - 1; i >= 1; i--) if (_STRASSE.test(a[i])) { iStr = i; break; }
+    if (iStr < 0) iStr = iOrt >= 2 ? iOrt - 1 : -1;
+    const ortTeile = [...a.slice(iStr >= 0 ? iStr + 1 : iOrt, iOrt), p.stadt].filter(Boolean);
+    if (ortTeile.length) r.kaeuferstadt = ortTeile.join(' ');
+    if (iStr >= 0) { r.kaeuferstrasse = a[iStr]; r.kaeufer = a.slice(0, iStr).join(' '); }
+    else r.kaeufer = a.slice(0, iOrt).join(' ');
+  } else if (iOrt >= 2) { r.kaeuferstrasse = a[iOrt - 1]; r.kaeufer = a.slice(0, iOrt - 1).join(' '); }
   else { r.kaeufer = a.slice(0, iOrt).join(' '); }
   // Weitere Zeilen nach dem Ort (z. B. Bezirk in Indien) an die Stadt hängen
   if (iOrt < a.length - 1) r.kaeuferstadt = [r.kaeuferstadt, ...a.slice(iOrt + 1)].join(' ');

@@ -51,6 +51,19 @@ XRechnung verlangt eine Mail-Adresse des Rechnungsstellers (BT-43), auf dem SAP-
 
 Die Kunden-Nummern und Rechnungsmails aus „Vorgaben Fakturierung" lassen sich in den Einstellungen unter „Rechnungsadressen der Kunden" als Werk EIS einfügen. Danach schlägt der Konverter die Adresse beim Laden eines Belegs vor (siehe [Ausgangsrechnungen-ZAI.md](Ausgangsrechnungen-ZAI.md), Abschnitt Rechnungsadresse). Kunden, die laut Liste per Post oder gar nicht beliefert werden, stehen nicht darin.
 
+## Rechnungsmail
+
+- **Empfänger und Kopie:** Empfänger 1 der Kundenliste bekommt die Mail, weitere Empfänger stehen in Kopie (Cc). In den Einstellungen gibt es dafür die Spalte „Kopie (Cc)“, im Formular das Feld „Kopie der Mail (Cc)“. Die E-Rechnung nennt nur die Adresse unter Mail (BT-49).
+- **Gruß und Unterschrift:** Die Mail schließt mit „Freundliche Grüße“. Darunter stehen Name, Firma, Telefon (Zentrale) und Adresse dessen, der die Mail erstellt, also nicht mehr der Ansprechpartner aus Feld (12). Die App liest dafür den Absender aus dem angelegten Entwurf und setzt die Unterschrift danach ein. Gelingt das nicht, bleibt die Unterschrift mit dem Ansprechpartner stehen. Die Regeln stehen in der Registry (`_mailGrussformel`, `_mailAbsender` in js/parser.js).
+- **Weitere Anlagen:** Der Entwurf ist ein gewöhnlicher Outlook-Entwurf. Lieferdokumente und andere Dateien lassen sich dort vor dem Senden anhängen. Die Rechnungsdatei bleibt dieselbe, die im Monitoring abgelegt ist.
+- **Kunde auch Lieferant:** Druckt SAP bei einem Kunden, der zugleich Lieferant ist, die Kreditorennummer als Kundennummer, findet die Liste ihn nicht über die Kundennummer. Dann hilft ein zweiter Eintrag mit dieser Nummer und derselben Adresse.
+
+## Werk und Anschrift
+
+- Das Werk des Belegs kommt aus dem Rechnungsfuß. Nennt das Anschriftfenster ein anderes Werk (Rechnung von Gienanth an SHB), bleibt es bei EIS. Vorher galt das erste Werk, dessen Kennung irgendwo im Text steht, und ein Beleg an SHB meldete „Dir ist kein Werk zugewiesen“.
+- Die Anschrift des Kunden kennt britische Postleitzahlen (DL1 4PW, mit Ort davor, dahinter oder in eigener Zeile, Grafschaft zwischen Ort und Postleitzahl), niederländische (1234 AB) und polnische (12-345), zusätzlich zu den bisherigen Formen. Ohne erkannte Postleitzahl meldete der Konverter „PLZ fehlt“ und schob Straße und Ort durcheinander.
+- Steuerbehandlung: Der Konverter übernimmt die Kategorie aus dem Beleg („Tax-Exempt Export“) und aus dem Land der Lieferung (Drittland = G). Er kann nicht wissen, ob die Ware das Land verlässt. Bleiben Modelle bei Gienanth, ist G nach dem Beleg zu prüfen. Das Feld „Steuerbehandlung bei 0 % MwSt.“ lässt sich ändern.
+
 ## Prüfung
 
 - Alle 14 Musterbelege mit Text liest der Parser vollständig. Der Beleg „FINR - AB - A" ist ein unterschriebener Scan ohne Text.

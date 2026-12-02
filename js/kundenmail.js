@@ -7,7 +7,8 @@
  * beim nächsten Mal vor. Gespeichert wird in SharePoint (E-Rechnung/kunden-rechnungsmail.json,
  * js/sharepoint.js), nicht im Code, weil die Seite öffentlich ist.
  *
- * Eintrag: { werk, kundennummer, vat, name, mail, betreff, am, von }
+ * Eintrag: { werk, kundennummer, vat, name, mail, cc, betreff, am, von }
+ * mail sind die Empfänger der Rechnungsmail, cc (optional) die Empfänger in Kopie. In der E-Rechnung steht nur die erste Adresse von mail.
  * Gesucht wird nach Kunden-Nr., dann USt-IdNr., dann Name, jeweils im selben Werk.
  * betreff (optional) ist die Betreffvorgabe des Kunden für die Rechnungsmail, siehe kundenBetreff.
  * Ein Eintrag darf auch nur den Betreff tragen, ohne Mail (die Adresse steht dann im Beleg).
@@ -106,7 +107,8 @@ function kundenMailUebernehmen(eintraege, d, von, jetzt) {
   const liste = (eintraege || []).slice();
   // Auch ein Eintrag nur mit Betreff zählt, sonst stünde der Kunde danach zweimal in der Liste
   const alt = kundenMailFinden(liste, d) || _kmSuchen(liste, d, 'betreff');
-  if (alt && _kmNorm(alt.mail) === _kmNorm(mail)) return null;
+  const cc = kundenMailListe(d.kaeufermailCc).join('; ');
+  if (alt && _kmNorm(alt.mail) === _kmNorm(mail) && _kmNorm(alt.cc) === _kmNorm(cc)) return null;
   const neu = {
     werk: String(d.gesellschaft || '').toUpperCase(),
     kundennummer: d.kundennummer || (alt && alt.kundennummer) || '',
@@ -116,15 +118,16 @@ function kundenMailUebernehmen(eintraege, d, von, jetzt) {
     am: jetzt || new Date().toISOString(),
     von: von || '',
   };
+  if (cc) neu.cc = cc;
   if (alt && alt.betreff) neu.betreff = alt.betreff;
   if (alt) liste[liste.indexOf(alt)] = neu; else liste.push(neu);
   return liste;
 }
 
 /**
- * Zeilen „Werk;Kunden-Nr.;Kunde;Mail;Betreff“ einlesen (Betreff optional). Mit Tabulator
- * getrennte Zeilen aus Excel gehen auch, dann darf das Mailfeld mehrere Adressen mit
- * Semikolon tragen. Ohne Mail braucht die Zeile einen Betreff. Ungültige Zeilen werden
+ * Zeilen „Werk;Kunden-Nr.;Kunde;Mail;Betreff;Cc“ einlesen (Betreff und Cc optional). Mit Tabulator
+ * getrennte Zeilen aus Excel gehen auch, dann dürfen Mail und Cc mehrere Adressen mit
+ * Semikolon tragen. Ohne Mail braucht die Zeile einen Betreff, Cc nur mit Mail. Ungültige Zeilen werden
  * gezählt, nicht übernommen.
  */
 function kundenMailZeilen(text) {
@@ -133,15 +136,19 @@ function kundenMailZeilen(text) {
   for (const roh of String(text || '').split(/\r?\n/)) {
     const z = roh.trim();
     if (!z || /^werk\s*[;\t,]/i.test(z)) continue;
-    const t = z.includes('\t') ? z.split(/\s*\t\s*/)
+    // Je Tabulator eine Spalte, auch leere (Betreff leer, Cc gefüllt): kein \s* um den Tabulator, das schluckt weitere
+    const t = z.includes('\t') ? z.split('\t').map(x => x.trim())
       : z.split(/\s*;\s*/).length >= 4 ? z.split(/\s*;\s*/) : z.split(/\s*,\s*/);
-    const [werk, kundennummer, name, mailRoh, betreffRoh] = t;
+    const [werk, kundennummer, name, mailRoh, betreffRoh, ccRoh] = t;
     const mail = kundenMailListe(mailRoh).join('; ');
     const betreff = String(betreffRoh || '').trim();
+    const cc = kundenMailListe(ccRoh).join('; ');
     if (mail ? !kundenMailGueltig(mail) : !betreff) { fehler++; continue; }
+    if (cc && (!mail || !kundenMailGueltig(cc))) { fehler++; continue; }
     const e = { werk: String(werk || '').trim().toUpperCase(), kundennummer: String(kundennummer || '').trim(),
       vat: '', name: String(name || '').trim(), mail };
     if (betreff) e.betreff = betreff;
+    if (cc) e.cc = cc;
     eintraege.push(e);
   }
   return { eintraege, fehler };

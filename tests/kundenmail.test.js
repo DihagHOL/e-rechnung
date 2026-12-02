@@ -125,4 +125,27 @@ gleich(zb.fehler, 1, 'Zeile ohne Mail und Betreff');
 gleich(zb.eintraege.map(e => [e.mail, e.betreff]), [['ap@muster-rail.example', 'Invoice'],
   ['a@zwei.example; b@zwei.example', 'Facture'], ['', 'AR_92xxxxxx_1099002_Datum']], 'Mail und Betreff');
 
+// Kopie (Cc): Empfänger 1 bekommt die Mail, weitere Empfänger stehen in Kopie
+const zc = kundenMailZeilen([
+  ['EIS', '1099010', 'Muster Dichtungen GmbH', 'eingang@dichtung.example', '', 'zwei@dichtung.example; drei@dichtung.example'].join(TAB),
+  'EIS;1099011;Ohne Kopie GmbH;rechnung@ohne-kopie.example',
+  ['EIS', '1099012', 'Kopie ohne Mail', '', 'Invoice', 'zwei@kopie.example'].join(TAB),
+  ['EIS', '1099013', 'Kopie ungültig', 'a@kopie.example', '', 'keine-adresse'].join(TAB),
+].join(NL));
+gleich(zc.fehler, 2, 'Cc ohne Mail und ungültiges Cc zählen als Fehler');
+gleich(zc.eintraege.map(e => [e.mail, e.cc]), [['eingang@dichtung.example', 'zwei@dichtung.example; drei@dichtung.example'],
+  ['rechnung@ohne-kopie.example', undefined]], 'Mail und Cc getrennt');
+const reg = zc.eintraege;
+gleich(kundenMailFinden(reg, { gesellschaft: 'EIS', kundennummer: '1099010' }).cc, 'zwei@dichtung.example; drei@dichtung.example', 'Cc am Eintrag');
+// Export mit unveränderter Adresse und Cc: nichts zu merken; mit geändertem Cc wird gemerkt, Betreff bleibt
+const dc = { gesellschaft: 'EIS', kundennummer: '1099010', kaeufer: 'Muster Dichtungen GmbH', kaeufermail: 'eingang@dichtung.example',
+  kaeufermailCc: 'zwei@dichtung.example; drei@dichtung.example', verkaeuferemail: 'a@dihag-gienanth.com' };
+gleich(kundenMailUebernehmen(reg, dc, 'x', '2026-12-02T10:00:00Z'), null, 'gleiche Adresse, gleiches Cc');
+const anderesCc = kundenMailUebernehmen(reg, Object.assign({}, dc, { kaeufermailCc: 'vier@dichtung.example' }), 'x', '2026-12-02T10:00:00Z');
+gleich([anderesCc.length, anderesCc[0].cc], [reg.length, 'vier@dichtung.example'], 'neues Cc wird gemerkt');
+const ohneCc = kundenMailUebernehmen(reg, Object.assign({}, dc, { kaeufermailCc: '' }), 'x', '2026-12-02T10:00:00Z');
+gleich(ohneCc[0].cc, undefined, 'Cc im Formular geleert: auch im Register weg');
+const neuCc = kundenMailUebernehmen([], Object.assign({}, dc, { kaeufermailCc: 'eins@x.example,zwei@x.example' }), 'x', '2026-12-02T10:00:00Z');
+gleich(neuCc[0].cc, 'eins@x.example; zwei@x.example', 'Cc als Liste mit Semikolon');
+
 console.log(`kundenmail: ${n} Prüfungen grün`);
