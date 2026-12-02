@@ -434,6 +434,20 @@ belegt ist, und hängt dann einen Zeitstempel an (`<dateibasis>_JJJJMMTThhmmss`)
 
 ---
 
+## Prüfung der Ausgangsrechnungen (Stand 02.12.2026)
+
+Der Konverter legt eine Ausgangsrechnung mit `Konformitaet = Ungeprueft` und `Verarbeitungsstatus = Konvertiert` in `AR_<Werk>` ab. Die Prüfung durch den Prüfdienst (KoSIT für XML, Mustang und veraPDF für ZUGFeRD-PDF) macht ein Power-Automate-Flow je Werk, genannt **`AR_<Werk>`**:
+
+1. Auslöser: Datei in `AR_<Werk>` erstellt oder geändert, jede Minute.
+2. Läuft nur, wenn `Konformitaet` noch `Ungeprueft` ist. Daher prüft er jede Rechnung einmal, und der KoSIT-Bericht (`…_KoSIT-Bericht.xml`) löst keinen zweiten Lauf aus.
+3. Ruft `/api/validate?bericht=1` auf, schreibt `Konformitaet`, `Verarbeitungsstatus` (`Validiert` oder `Fehler`), `ValidierungsMeldung` und `PDFAStatus` und legt den Bericht neben die Rechnung.
+
+Bis 12/2026 gab es den Flow nur für SHB. Die Flows der anderen Werke sind Kopien davon, die Vorlage steht als Sicherung lokal. Die Tabelle im Monitoring zeigt das gespeicherte Ergebnis: grün, gelb, rot, und „ungeprüft“ für Rechnungen, die der Flow noch nicht gesehen hat. Bis 12/2026 setzte die Seite alles außer rot auf grün.
+
+Gelb ist bei ZUGFeRD häufig und bedeutet formale Hinweise des Prüfdienstes (BR-DE-21: Kennung ist nicht XRechnung, PEPPOL-EN16931-R001: kein Geschäftsprozess). Die Rechnung ist dann gültig. Rot ist ein echter Fehler, zum Beispiel BR-CO-25 (weder Fälligkeit noch Zahlungsbedingung).
+
+---
+
 ## Voraussetzungen
 
 - Provisionierung der Bibliotheken/Spalten inkl. **indizierter `Created`-Spalte**
