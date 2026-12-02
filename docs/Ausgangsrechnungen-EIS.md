@@ -61,7 +61,8 @@ Die Kunden-Nummern und Rechnungsmails aus „Vorgaben Fakturierung" lassen sich 
 ## Werk und Anschrift
 
 - Das Werk des Belegs kommt aus dem Rechnungsfuß. Nennt das Anschriftfenster ein anderes Werk (Rechnung von Gienanth an SHB), bleibt es bei EIS. Vorher galt das erste Werk, dessen Kennung irgendwo im Text steht, und ein Beleg an SHB meldete „Dir ist kein Werk zugewiesen“.
-- Die Anschrift des Kunden kennt britische Postleitzahlen (DL1 4PW, mit Ort davor, dahinter oder in eigener Zeile, Grafschaft zwischen Ort und Postleitzahl), niederländische (1234 AB) und polnische (12-345), zusätzlich zu den bisherigen Formen. Ohne erkannte Postleitzahl meldete der Konverter „PLZ fehlt“ und schob Straße und Ort durcheinander.
+- Die Anschrift des Kunden kennt britische Postleitzahlen (DL1 4PW, mit Ort davor, dahinter oder in eigener Zeile, Grafschaft zwischen Ort und Postleitzahl), niederländische (1234 AB) und polnische (12-345), zusätzlich zu den bisherigen Formen. Ohne erkannte Postleitzahl meldete der Konverter „PLZ fehlt“ und schob Straße und Ort durcheinander. Britische Postleitzahlen bekommen das Leerzeichen vor dem Inward Code (NN118NU wird NN11 8NU), die erste Ortszeile ist die Stadt, Grafschaft und Kürzel stehen im Adresszusatz (BT-163). Das Land kennt auch „Vereinigtes Königreich“ (GB), vorher wurden die ersten zwei Buchstaben genommen (VE).
+- Ein Konto bei Empfänger mit Buchstaben (zum Beispiel 120069EISE01) steht im PDF in der Zeile des Namens. Der Konverter trennt es ab und übernimmt es als Lieferantennummer beim Kunden (BT-29).
 - Steuerbehandlung: Der Konverter übernimmt die Kategorie aus dem Beleg („Tax-Exempt Export“) und aus dem Land der Lieferung (Drittland = G). Er kann nicht wissen, ob die Ware das Land verlässt. Bleiben Modelle bei Gienanth, ist G nach dem Beleg zu prüfen. Das Feld „Steuerbehandlung bei 0 % MwSt.“ lässt sich ändern.
 
 ## Prüfung

@@ -188,18 +188,39 @@ gleich([ctx.nurInland('EIS'), ctx.nurInland('eis'), ctx.nurInland('ZAI')], [true
 gleich([ctx.unterschrift('EIS'), ctx.unterschrift('EWA'), ctx.unterschrift('ZAI')], [true, false, false], 'unterschriebenes Original nur bei EIS');
 
 // Anschrift im Vereinigten Königreich: Postleitzahl in eigener Zeile oder hinter dem Ort, Ort über mehrere Zeilen
-const uk = (zeilen) => { const a = ctx.adresse(zeilen); return [a.kaeufer, a.kaeuferstrasse, a.kaeuferplz, a.kaeuferstadt, a.kaeuferland]; };
+const uk = (zeilen) => { const a = ctx.adresse(zeilen); return [a.kaeufer, a.kaeuferstrasse, a.kaeuferplz, a.kaeuferstadt, a.kaeuferland, a.kaeuferzusatz]; };
 gleich(uk(['Muster Engines Ltd.', 'Yarm Road', 'DARLINGTON', 'DL1 4PW', 'UNITED KINGDOM']),
-  ['Muster Engines Ltd.', 'Yarm Road', 'DL1 4PW', 'DARLINGTON', 'GB'], 'britische Postleitzahl in eigener Zeile');
+  ['Muster Engines Ltd.', 'Yarm Road', 'DL1 4PW', 'DARLINGTON', 'GB', undefined], 'britische Postleitzahl in eigener Zeile');
 gleich(uk(['Muster Engines Ltd.', 'Yarm Road', 'DARLINGTON DL1 4PW', 'UNITED KINGDOM']),
-  ['Muster Engines Ltd.', 'Yarm Road', 'DL1 4PW', 'DARLINGTON', 'GB'], 'Ort und Postleitzahl in einer Zeile');
+  ['Muster Engines Ltd.', 'Yarm Road', 'DL1 4PW', 'DARLINGTON', 'GB', undefined], 'Ort und Postleitzahl in einer Zeile');
 gleich(uk(['Muster Turbo Ltd', 'St Andrews Road', 'Huddersfield', 'West Yorkshire HD1 6RA', 'UNITED KINGDOM']),
-  ['Muster Turbo Ltd', 'St Andrews Road', 'HD1 6RA', 'Huddersfield West Yorkshire', 'GB'], 'Ort und Grafschaft');
+  ['Muster Turbo Ltd', 'St Andrews Road', 'HD1 6RA', 'Huddersfield', 'GB', 'West Yorkshire'], 'Ort und Grafschaft');
 gleich(uk(['Muster Engines Ltd.', 'Royal Oak Way South', 'Daventry', 'Northamptonshire', 'NN11 8NU', 'UNITED KINGDOM']),
-  ['Muster Engines Ltd.', 'Royal Oak Way South', 'NN11 8NU', 'Daventry Northamptonshire', 'GB'], 'Grafschaft zwischen Ort und Postleitzahl');
-gleich(uk(['Muster BV', 'Dorpsstraat 1', '1234 AB Utrecht', 'NIEDERLANDE']), ['Muster BV', 'Dorpsstraat 1', '1234 AB', 'Utrecht', 'NL'], 'niederländische Postleitzahl');
-gleich(uk(['Muster Sp. z o.o.', 'ul. Testowa 5', '12-345 Warszawa', 'POLEN']), ['Muster Sp. z o.o.', 'ul. Testowa 5', '12-345', 'Warszawa', 'PL'], 'polnische Postleitzahl');
-gleich(uk(['Musterbremsen GmbH', 'Werkstraße 7', '12345 Musterstadt']), ['Musterbremsen GmbH', 'Werkstraße 7', '12345', 'Musterstadt', 'DE'], 'deutsche Anschrift unverändert');
+  ['Muster Engines Ltd.', 'Royal Oak Way South', 'NN11 8NU', 'Daventry', 'GB', 'Northamptonshire'], 'Grafschaft zwischen Ort und Postleitzahl');
+gleich(uk(['Muster BV', 'Dorpsstraat 1', '1234 AB Utrecht', 'NIEDERLANDE']), ['Muster BV', 'Dorpsstraat 1', '1234 AB', 'Utrecht', 'NL', undefined], 'niederländische Postleitzahl');
+gleich(uk(['Muster Sp. z o.o.', 'ul. Testowa 5', '12-345 Warszawa', 'POLEN']), ['Muster Sp. z o.o.', 'ul. Testowa 5', '12-345', 'Warszawa', 'PL', undefined], 'polnische Postleitzahl');
+gleich(uk(['Musterbremsen GmbH', 'Werkstraße 7', '12345 Musterstadt']), ['Musterbremsen GmbH', 'Werkstraße 7', '12345', 'Musterstadt', 'DE', undefined], 'deutsche Anschrift unverändert');
+
+// Fall aus der Praxis (Rückmeldung Vertriebsinnendienst): Konto bei Empfänger mit Buchstaben vor dem Namen, Ort mit Kürzel
+// der Grafschaft, Grafschaft, Postleitzahl ohne Leerzeichen, Land auf Deutsch
+gleich(uk(['Muster Engines Ltd. (DAV)', 'Royal Oak Way South', 'DAVENTRY, NORTHANTS', 'Northamptonshire', 'NN118NU', 'VEREINIGTES KÖNIGREICH']),
+  ['Muster Engines Ltd. (DAV)', 'Royal Oak Way South', 'NN11 8NU', 'DAVENTRY', 'GB', 'NORTHANTS, Northamptonshire'], 'Anschrift wie im Beleg, Land aus dem Deutschen');
+const gb = [
+  'DIHAG Gienanth GmbH | Ramsener Str. 1 | 67304 Eisenberg (Pfalz)',
+  'Konto bei Empfänger (2) Vermerk des Erhalts und der Bearbeitung (3) Lieferscheinnummer',
+  '80299999', 'Rechnungsadresse (4) Versanddatum', '19.10.2026',
+  '120069EISE01 Muster Engines Ltd. (DAV)', 'Royal Oak Way South', 'Rechnung', 'DAVENTRY, NORTHANTS Nummer', '90199998', 'Northamptonshire',
+  'NN118NU Datum', '20.10.2026', 'VEREINIGTES KÖNIGREICH',
+  'Kundennummer Ihre UST-ID Seite1 / 1', '1099001 GB999999999',
+  ...KOPF_BESTELLUNG,
+  ...POS_KOPF,
+  '010 51234 4711-20-Muster Belagtraeger 10 1 2,00 20,00', '60000-10 /1 ST',
+  'Summe Positionen 20,00', 'Umsatzsteuer 0,00 0,00', 'Endbetrag 20,00', 'Tax-Exempt Export',
+  ...FUSS,
+].join(NL);
+r = ctx.eis(gb);
+gleich([r.kaeufer, r.kaeuferstrasse, r.kaeuferplz, r.kaeuferstadt, r.kaeuferland], ['Muster Engines Ltd. (DAV)', 'Royal Oak Way South', 'NN11 8NU', 'DAVENTRY', 'GB'], 'Beleg an Kunden im Vereinigten Königreich');
+gleich([r.lieferantennummer, r.rechnungsnummer, r.kundennummer], ['120069EISE01', '90199998', '1099001'], 'Konto mit Buchstaben als Konto bei Empfänger');
 
 // Werk des Belegs: Der Aussteller steht im Fuß. Ein Kunde aus dem Konzern im Anschriftfenster ändert das Werk nicht.
 const anSHB = ['SHB Stahl- und Hartgusswerk Bösdorf GmbH', 'Musterweg 1', '04571 Rötha', ...FUSS].join(NL);

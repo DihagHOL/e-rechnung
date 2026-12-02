@@ -1764,6 +1764,12 @@ function extractEis(fullText) {
     if (r.rechnungsnummer && rein.endsWith(' ' + r.rechnungsnummer)) rein = rein.slice(0, -r.rechnungsnummer.length).trim();
     if (rein) adresse.push(rein);
   });
+  // Konto bei Empfänger mit Buchstaben (z. B. 120069EISE01) steht in der Zeile des Namens: Nummer abtrennen (BT-29)
+  const konto = adresse.length ? adresse[0].match(/^([A-Z0-9]{6,})\s+(\S.*)$/) : null;
+  if (konto && /[A-Z]/.test(konto[1]) && /\d{4}/.test(konto[1])) {
+    if (!r.lieferantennummer) r.lieferantennummer = konto[1];
+    adresse[0] = konto[2];
+  }
   Object.assign(r, _eisAdresse(adresse));
 
   // Kundennummer und USt-IdNr. des Kunden
@@ -2087,6 +2093,12 @@ const _PLZ_UK = /[A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2}/;
 const _PLZ_REST = /\s+(\S.*)$/;       // Ort hinter der Postleitzahl
 const _PLZ_DAVOR = /^(.+?)[,\s]+/;   // Ort vor der Postleitzahl
 
+/** Britische Postleitzahl mit Leerzeichen vor dem Inward Code: NN118NU wird NN11 8NU. */
+function _ukPlz(s) {
+  const k = String(s).replace(/\s+/g, '');
+  return k.slice(0, -3) + ' ' + k.slice(-3);
+}
+
 /**
  * Zeile mit Postleitzahl: { plz, stadt, uk } oder null. stadt ist leer, wenn die Zeile nur
  * die Postleitzahl trägt (britische Anschrift: Ort davor, Postleitzahl allein in der Zeile).
@@ -2094,9 +2106,9 @@ const _PLZ_DAVOR = /^(.+?)[,\s]+/;   // Ort vor der Postleitzahl
 function _plzZeile(zeile) {
   const z = String(zeile || '').trim();
   let m;
-  if ((m = z.match(new RegExp('^(' + _PLZ_UK.source + ')$')))) return { plz: m[1], stadt: '', uk: true };
-  if ((m = z.match(new RegExp('^(' + _PLZ_UK.source + ')' + _PLZ_REST.source)))) return { plz: m[1], stadt: m[2], uk: true };
-  if ((m = z.match(new RegExp(_PLZ_DAVOR.source + '(' + _PLZ_UK.source + ')$')))) return { plz: m[2], stadt: m[1], uk: true };
+  if ((m = z.match(new RegExp('^(' + _PLZ_UK.source + ')$')))) return { plz: _ukPlz(m[1]), stadt: '', uk: true };
+  if ((m = z.match(new RegExp('^(' + _PLZ_UK.source + ')' + _PLZ_REST.source)))) return { plz: _ukPlz(m[1]), stadt: m[2], uk: true };
+  if ((m = z.match(new RegExp(_PLZ_DAVOR.source + '(' + _PLZ_UK.source + ')$')))) return { plz: _ukPlz(m[2]), stadt: m[1], uk: true };
   if ((m = z.match(/^(\d{4}\s?[A-Z]{2})\s+(\S.*)$/))) return { plz: m[1], stadt: m[2] };       // Niederlande
   if ((m = z.match(/^(\d{2}-\d{3})\s+(\S.*)$/))) return { plz: m[1], stadt: m[2] };            // Polen
   if ((m = z.match(/^((?:\d{4,6}|\d{3}\s\d{2}))\s+(\S.*)$/))) return { plz: m[1], stadt: m[2] };
@@ -2131,8 +2143,14 @@ function _eisAdresse(zeilen) {
     let iStr = -1;
     for (let i = iOrt - 1; i >= 1; i--) if (_STRASSE.test(a[i])) { iStr = i; break; }
     if (iStr < 0) iStr = iOrt >= 2 ? iOrt - 1 : -1;
+    // Erste Ortszeile ist die Stadt („DAVENTRY, NORTHANTS“ ergibt DAVENTRY), Grafschaft und Rest kommen in den Adresszusatz
     const ortTeile = [...a.slice(iStr >= 0 ? iStr + 1 : iOrt, iOrt), p.stadt].filter(Boolean);
-    if (ortTeile.length) r.kaeuferstadt = ortTeile.join(' ');
+    if (ortTeile.length) {
+      const komma = ortTeile[0].indexOf(',');
+      r.kaeuferstadt = (komma > 0 ? ortTeile[0].slice(0, komma) : ortTeile[0]).trim();
+      const rest = [komma > 0 ? ortTeile[0].slice(komma + 1).trim() : '', ...ortTeile.slice(1)].filter(Boolean);
+      if (rest.length) r.kaeuferzusatz = rest.join(', ');
+    }
     if (iStr >= 0) { r.kaeuferstrasse = a[iStr]; r.kaeufer = a.slice(0, iStr).join(' '); }
     else r.kaeufer = a.slice(0, iOrt).join(' ');
   } else if (iOrt >= 2) { r.kaeuferstrasse = a[iOrt - 1]; r.kaeufer = a.slice(0, iOrt - 1).join(' '); }
@@ -3130,7 +3148,8 @@ function _countryCode(name, streng) {   // streng: unbekannter Name → ''
     'VEREINIGTE ARABISCHE EMIRATE': 'AE', 'KATAR': 'QA', 'AUSTRALIEN': 'AU', 'AUSTRALIA': 'AU', 'NEUSEELAND': 'NZ',
     'SINGAPUR': 'SG', 'SINGAPORE': 'SG', 'TAIWAN': 'TW', 'THAILAND': 'TH', 'VIETNAM': 'VN', 'MALAYSIA': 'MY',
     'INDONESIEN': 'ID', 'INDONESIA': 'ID', 'KOREA': 'KR', 'KASACHSTAN': 'KZ', 'KAZAKHSTAN': 'KZ', 'GEORGIEN': 'GE', 'ARMENIEN': 'AM',
-    'GROSSBRITANNIEN UND NORDIRLAND': 'GB',
+    'GROSSBRITANNIEN UND NORDIRLAND': 'GB', 'VEREINIGTES KÖNIGREICH': 'GB', 'VEREINIGTES KOENIGREICH': 'GB', 'ENGLAND': 'GB',
+    'GREAT BRITAIN': 'GB', 'UK': 'GB', 'VEREINIGTE STAATEN': 'US', 'VEREINIGTE STAATEN VON AMERIKA': 'US',
   };
   const n = name.toUpperCase().replace(/ß/g, 'SS');
   return map[n] || map[name.toUpperCase()] || (streng ? '' : n.slice(0, 2));
