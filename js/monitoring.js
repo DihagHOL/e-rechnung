@@ -2542,7 +2542,12 @@ function _monHinweis(r) {
   const warn = [...new Set(teile.filter(t => /^Warnung: /.test(t)).map(t => t.slice(9)))];
   const fehl = teile.filter(t => /^Fehler: /.test(t)).map(t => t.slice(8));
   if (k.startsWith('gel') && warn.length && !fehl.length) {
-    const erste = warn[0].length > 160 ? warn[0].slice(0, 157) + '…' : warn[0];
+    // ZUGFeRD im Profil EN 16931 (Kunde im Ausland, ältere Rechnungen auch im Inland) trägt nicht die
+    // XRechnung-Kennung und keinen Geschäftsprozess. Beides meldet der Prüfdienst immer, es ist formal.
+    const formal = w => /Business process MUST|\bBR-DE-21\b/.test(w);
+    const wichtig = warn.filter(w => !formal(w));
+    if (!wichtig.length) return 'Nur formale Hinweise zur XRechnung-Kennung (BR-DE-21) und zum Geschäftsprozess. Bei ZUGFeRD im Profil EN 16931 üblich, die Rechnung ist gültig.';
+    const erste = wichtig[0].length > 160 ? wichtig[0].slice(0, 157) + '…' : wichtig[0];
     return `Nur Warnungen, die Rechnung ist gültig: ${erste}` + (warn.length > 1 ? ` (und ${warn.length - 1} weitere)` : '');
   }
   if (!/BR-[A-Z0-9]|CII-(SR|DT)-/i.test(s)) return _monAlterText(s); // schon Klartext -> so anzeigen

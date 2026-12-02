@@ -352,7 +352,9 @@ gleich(['Gelb - Warnungen', 'Rot - Fehler', 'Ungeprueft', 'Gruen - KoSIT ok'].ma
 gleich(/kein KoSIT-Bericht/.test(M._monKonPill({ richtung: 'Ausgang', konform: 'Ungeprueft' })), true, 'Ausgang ungeprüft: Tooltip nennt den fehlenden Bericht');
 const warnMeldung = 'Warnung: Business process MUST be provided. | Warnung: [BR-DE-21] Das Element "Specification identifier" (BT-24) soll syntaktisch der Kennung des Standards XRechnung entsprechen.';
 gleich(M._monHinweis({ konform: 'Gelb - Warnungen', meldung: warnMeldung }),
-  'Nur Warnungen, die Rechnung ist gültig: Business process MUST be provided. (und 1 weitere)', 'gelb mit Stufen: Warnungen, kein Regelverstoß');
+  'Nur formale Hinweise zur XRechnung-Kennung (BR-DE-21) und zum Geschäftsprozess. Bei ZUGFeRD im Profil EN 16931 üblich, die Rechnung ist gültig.', 'gelb mit nur formalen Hinweisen: kein Regelverstoß');
+gleich(M._monHinweis({ konform: 'Gelb - Warnungen', meldung: 'Warnung: Business process MUST be provided. | Warnung: [BR-DE-17] Mit dem Element "Invoice type code" (BT-3) sollen ausschließlich folgende Codes … | Warnung: [BR-DE-21] x' }),
+  'Nur Warnungen, die Rechnung ist gültig: [BR-DE-17] Mit dem Element "Invoice type code" (BT-3) sollen ausschließlich folgende Codes … (und 2 weitere)', 'gelb: die nicht formale Warnung (Code 386) steht vorn');
 const fehlerMeldung = 'Fehler: [BR-CO-25]-In case the Amount due for payment (BT-115) is positive, either the Payment due date (BT-9) or the Payment terms (BT-20) shall be present. | ' + warnMeldung;
 gleich(/^Weder Fälligkeitsdatum noch Zahlungsbedingung/.test(M._monHinweis({ konform: 'Rot - Fehler', meldung: fehlerMeldung })), true, 'rot: Regel aus dem Fehler, nicht aus der Warnung');
 
