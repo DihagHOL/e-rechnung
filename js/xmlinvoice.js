@@ -54,6 +54,16 @@ function _t(el, ...path) {
   return n ? n.textContent.trim() : '';
 }
 
+/** Alle Hinweise eines Elements als Zeilen (BT-22 der Rechnung, BT-127 der Position):
+ *  CII IncludedNote/Content, UBL Note. Eine XML darf mehrere haben, bis 12/2026 kam nur der erste
+ *  ins lesbare PDF. Das Peppol-Präfix „#AAI#“ vor dem Text fällt weg. */
+function _hinweise(el, name, sub) {
+  return _children(el).filter(c => c.localName === name)
+    .flatMap(n => sub ? _children(n).filter(c => c.localName === sub) : [n])
+    .map(n => n.textContent.trim().replace(/^#[A-Z]{3}#/, '').trim())
+    .filter(Boolean).join('\n');
+}
+
 /** Alle direkten/tiefen Kind-Elemente mit localName (rekursiv). */
 function _all(el, name) {
   const out = [];
@@ -103,7 +113,7 @@ function _parseCII(root) {
   r.rechnungsnummer = _t(exDoc, 'ID');
   r.rechnungsart    = _t(exDoc, 'TypeCode');   // BT-3 (380 Rechnung, 381 Gutschrift, 384 Korrektur, …)
   r.rechnungsdatum  = _xmlDate(_t(exDoc, 'IssueDateTime', 'DateTimeString'));
-  r.notiz           = _t(exDoc, 'IncludedNote', 'Content');
+  r.notiz           = _hinweise(exDoc, 'IncludedNote', 'Content');   // BT-22, alle
 
   const trans     = _q(root, 'SupplyChainTradeTransaction');
   const agreement = _q(trans, 'ApplicableHeaderTradeAgreement');
@@ -259,7 +269,7 @@ function _parseUBL(root) {
   r.rechnungsart      = _t(root, 'InvoiceTypeCode') || _t(root, 'CreditNoteTypeCode');   // BT-3
   r.rechnungsdatum    = _xmlDate(_t(root, 'IssueDate'));
   r.faelligkeitsdatum = _xmlDate(_t(root, 'DueDate'));
-  r.notiz             = _t(root, 'Note');
+  r.notiz             = _hinweise(root, 'Note');   // BT-22, alle
   r.lieferdatum       = _xmlDate(_t(root, 'Delivery', 'ActualDeliveryDate'));
 
   // Lieferanschrift (BG-13): cac:Delivery > DeliveryLocation/Address + DeliveryParty
@@ -435,7 +445,7 @@ function _extraCII(trans, agreement, delivery, settle, r) {
   r.positionen.forEach((p, i) => {
     const li = lis[i];
     if (!li) return;
-    p.note = _t(li, 'AssociatedDocumentLineDocument', 'IncludedNote', 'Content');
+    p.note = _hinweise(_q(li, 'AssociatedDocumentLineDocument'), 'IncludedNote', 'Content');
     p.positionsnotiz = p.note;                                  // BT-127, steht im PDF unter der Position
     const ex = [];
     const prod = _q(li, 'SpecifiedTradeProduct');
@@ -509,7 +519,7 @@ function _extraUBL(root, r) {
   r.positionen.forEach((p, i) => {
     const li = lines[i];
     if (!li) return;
-    p.note = _t(li, 'Note');
+    p.note = _hinweise(li, 'Note');
     p.positionsnotiz = p.note;
     const item = _q(li, 'Item');
     const ex = [];
