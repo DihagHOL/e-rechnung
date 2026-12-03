@@ -27,13 +27,11 @@
  */
 
 const { DOMParser } = require('@xmldom/xmldom');
+// Layout des Prüfberichts: js/pruefbericht.js, nach vendor/ kopiert (scripts/sync.js)
+const { PB_F: F, PB_SCHRIFT: SCHRIFT, pbInhalt, pbBerichtHtml } = require('../vendor/pruefbericht.js');
 
 const ANREDE = 'Sehr geehrte Damen und Herren,';
 const GRUSS = 'Mit freundlichen Grüßen';
-
-// DIHAG-Farben, Schrift ohne Webfont (Outlook)
-const F = { navy: '#1A2644', azur: '#17509E', text: '#424241', licht: '#99B7CD', box: '#F3F6FA', rand: '#E3E8EF', grund: '#F4F6F9', grau: '#6B7280' };
-const SCHRIFT = "'Segoe UI', Arial, Helvetica, sans-serif";
 
 const VORLAGEN = {
   zurueckweisung: {
@@ -151,8 +149,8 @@ function _jetzt() {
 }
 
 /**
- * Rechnungsinhalt wie im KoSIT-Bericht: jedes Element mit Tiefe, Name, Wert und
- * Attributen (ohne Namensräume). Leer, wenn die XML fehlt oder nicht lesbar ist.
+ * Rechnungsinhalt wie im KoSIT-Bericht (pbInhalt). Leer, wenn die XML fehlt oder nicht
+ * lesbar ist.
  */
 function _inhalt(xml) {
   if (!xml) return [];
@@ -161,57 +159,23 @@ function _inhalt(xml) {
     const leise = { warning() {}, error() {}, fatalError() {} };
     wurzel = new DOMParser({ errorHandler: leise }).parseFromString(String(xml), 'text/xml').documentElement;
   } catch (e) { return []; }
-  const zeilen = [];
-  const lauf = (el, tiefe) => {
-    if (zeilen.length >= MAX_INHALT) return;
-    const kinder = Array.from(el.childNodes || []).filter(k => k.nodeType === 1);
-    const attr = Array.from(el.attributes || []).filter(a => !/^xmlns(:|$)/.test(a.name)).map(a => [a.localName || a.name, a.value]);
-    zeilen.push({ tiefe, name: el.localName || el.nodeName, wert: kinder.length ? '' : String(el.textContent || '').trim(), attr });
-    for (const k of kinder) lauf(k, tiefe + 1);
-  };
-  if (wurzel) lauf(wurzel, 0);
-  return zeilen;
+  return pbInhalt(wurzel, MAX_INHALT);
 }
 
-function _inhaltHtml(xml) {
-  const zeilen = _inhalt(xml);
-  if (!zeilen.length) return '';
-  const td = 'padding:2px 8px;border-bottom:1px solid ' + F.rand + ';vertical-align:top;';
-  return `<h2 style="font-size:16px;color:${F.navy};margin:26px 0 8px;">Inhalt der Rechnung</h2>`
-    + `<table style="border-collapse:collapse;width:100%;font-size:13px;">`
-    + zeilen.map((z, i) => `<tr><td style="${td}width:44px;color:${F.grau};">${String(i + 1).padStart(4, '0')}</td>`
-      + `<td style="${td}padding-left:${8 + z.tiefe * 16}px;">`
-      + `<span style="color:${F.grau};">${_esc(z.name)}</span>`
-      + (z.wert ? ` <strong style="color:${F.navy};">${_esc(z.wert)}</strong>` : '')
-      + z.attr.map(([k, w]) => ` <span style="font-size:12px;color:${F.grau};">${_esc(k)}: ${_esc(w)}</span>`).join('')
-      + '</td></tr>').join('')
-    + (zeilen.length >= MAX_INHALT ? `<tr><td></td><td style="${td}color:${F.grau};">(gekürzt nach ${MAX_INHALT} Elementen)</td></tr>` : '')
-    + '</table>';
-}
-
-/** Prüfbericht, wenn kein KoSIT-HTML da ist (ZUGFeRD über Mustang). */
+/** Prüfbericht im Layout von js/pruefbericht.js, dasselbe wie im Monitoring. */
 function _eigenerBericht(res, v, d) {
-  const zeilen = [
-    ..._angaben(d),
-    ['Rechnungssteller', d.steller], ['Rechnungsempfänger', d.empfaenger],
-    ['Prüfung', res.pruefwerkzeug], ['Geprüft am', _jetzt()], ['Ergebnis', v.titel],
-  ].filter(([, w]) => w);
-  const befunde = _befunde(res, v.art === 'Zurueckweisung' ? 'zurueckweisung' : 'abweichung');
-  const td = 'padding:6px 10px;border-bottom:1px solid ' + F.rand + ';vertical-align:top;';
-  return '<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Prüfbericht</title></head>'
-    + `<body style="margin:0;padding:24px;font:14px/1.5 ${SCHRIFT};color:${F.text};background:#fff;">`
-    + `<div style="max-width:820px;margin:0 auto;">`
-    + `<div style="border-bottom:4px solid ${v.akzent};padding-bottom:10px;margin-bottom:18px;">`
-    + `<div style="font-size:12px;letter-spacing:.5px;text-transform:uppercase;color:${F.azur};">Prüfbericht</div>`
-    + `<h1 style="margin:2px 0 0;font-size:22px;color:${F.navy};">E-Rechnung${d.nummer ? ' ' + _esc(d.nummer) : ''}</h1></div>`
-    + `<table style="border-collapse:collapse;width:100%;margin-bottom:22px;">`
-    + zeilen.map(([k, w]) => `<tr><td style="${td}width:190px;color:${F.grau};">${_esc(k)}</td><td style="${td}">${_esc(w)}</td></tr>`).join('')
-    + '</table>'
-    + `<h2 style="font-size:16px;color:${F.navy};margin:0 0 8px;">Befunde (${befunde.length})</h2>`
-    + `<table style="border-collapse:collapse;width:100%;">`
-    + `<tr><th style="${td}text-align:left;width:90px;background:${F.box};">Art</th><th style="${td}text-align:left;background:${F.box};">Meldung</th></tr>`
-    + befunde.map(b => `<tr><td style="${td}font-weight:600;color:${b.level === 'error' ? '#B42318' : '#B45309'};">${b.level === 'error' ? 'Fehler' : 'Warnung'}</td><td style="${td}">${_esc(b.text)}</td></tr>`).join('')
-    + '</table>' + _inhaltHtml(res.xml) + '</div></body></html>';
+  return pbBerichtHtml({
+    nummer: d.nummer,
+    zeilen: [
+      ..._angaben(d),
+      ['Rechnungssteller', d.steller], ['Rechnungsempfänger', d.empfaenger],
+      ['Prüfung', res.pruefwerkzeug], ['Geprüft am', _jetzt()], ['Ergebnis', v.titel],
+    ],
+    akzent: v.akzent,
+    befunde: _befunde(res, v.art === 'Zurueckweisung' ? 'zurueckweisung' : 'abweichung'),
+    inhalt: _inhalt(res.xml),
+    max: MAX_INHALT,
+  });
 }
 
 function _anhang(res, v, d) {

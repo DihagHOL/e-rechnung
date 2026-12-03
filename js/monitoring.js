@@ -1814,14 +1814,17 @@ function _monZelle(id, r, idx) {
     case 'notiz':    return `<td class="mon-mehrzeilig">${_esc(bh ? bh.notiz : '')}</td>`;
     case 'links': {
       const kurz = { 'KoSIT-Bericht': 'Bericht', 'Lesbares PDF': 'Lesbar' };
-      const chip = (url, text, tip) => `<a class="mon-datei" href="${_esc(url)}" target="_blank" rel="noopener" title="${_esc(tip)}">${_esc(text)}</a>`;
+      // Bericht: Klick zeigt den Prüfbericht (_monBerichtOeffnen), der Link selbst führt zur Datei
+      const chip = (url, text, tip, bericht) => `<a class="mon-datei" href="${_esc(url)}" target="_blank" rel="noopener" title="${_esc(tip)}"`
+        + `${bericht ? ` data-bericht="${idx}"` : ''}>${_esc(text)}</a>`;
       // Anlagen aus derselben Mail: eine einzelne als Link, mehrere als Zähler (Liste in den Details)
       const anl = r.anlagen || [];
       const ersteAnlage = (r.dateien || []).find(d => d.anlage);
       const anlChip = anl.length === 1 && ersteAnlage ? chip(ersteAnlage.url, 'Anlage', ersteAnlage.label + ' öffnen')
         : anl.length ? `<span class="mon-datei" style="cursor:pointer" title="${_esc(anl.join('\n'))}">${anl.length} Anlagen</span>` : '';
       const dateien = [r.url ? chip(r.url, r.ext ? r.ext.toUpperCase() : 'Datei', 'Original öffnen') : '']
-        .concat((r.dateien || []).filter(d => !d.anlage).map(d => chip(d.url, kurz[d.label] || d.label, d.label + ' öffnen')))
+        .concat((r.dateien || []).filter(d => !d.anlage).map(d => d.label === 'KoSIT-Bericht'
+          ? chip(d.url, 'Bericht', 'Prüfbericht öffnen', true) : chip(d.url, kurz[d.label] || d.label, d.label + ' öffnen')))
         .concat(anlChip).join('');
       const bhTipp = (_monGemeinsam(r) ? '800k-Einschätzung, ' : '')
         + (typeof bhOhneGenehmigung === 'function' && bhOhneGenehmigung(r) ? 'Varialnummer, Kontierung, Notiz' : 'Varialnummer, Kontierung, Genehmigung');
@@ -1936,7 +1939,10 @@ function _monDetail(r, idx) {
   const geprueft = _monGeprueftMoeglich(r) ? ugGeprueft(r) : null;
   const b = r.bh;
   const dateien = [r.url ? `<a href="${_esc(r.url)}" target="_blank" rel="noopener">${r.ext ? 'Original (' + _esc(r.ext.toUpperCase()) + ')' : 'Original'} ↗</a>` : '']
-    .concat((r.dateien || []).map(d => `<a href="${_esc(d.url)}" target="_blank" rel="noopener">${_esc(d.label)} ↗</a>`))
+    .concat((r.dateien || []).map(d => d.label === 'KoSIT-Bericht'
+      ? `<a href="${_esc(d.url)}" target="_blank" rel="noopener" data-bericht="${idx}">Prüfbericht ↗</a><br>`
+        + `<a href="${_esc(d.url)}" target="_blank" rel="noopener">Originalbericht des Prüfwerkzeugs (XML) ↗</a>`
+      : `<a href="${_esc(d.url)}" target="_blank" rel="noopener">${_esc(d.label)} ↗</a>`))
     .filter(Boolean).join('<br>');
   const aktionen = (b ? `<button type="button" class="bh-btn" data-bh="${idx}">Bearbeiten</button>` : _monMarkKnopf(r, idx))
     + _monDatenKnopf(r, idx)
@@ -2153,6 +2159,104 @@ async function _monVersionDateiOeffnen(datei, versionId, neueste) {
 /** Anzeigetyp für fremde Dateien im eigenen Origin: nur Typen ohne Skripte, sonst '' = Download. */
 function _monSichererTyp(ext) {
   return { xml: 'text/plain;charset=utf-8', pdf: 'application/pdf' }[String(ext || '').toLowerCase()] || '';
+}
+
+/* ── Prüfbericht ───────────────────────────────────────────────────── */
+
+// Ergebnis und Farbe des Balkens je gespeicherter Konformität (wie die Ampel in der Tabelle)
+const MON_BERICHT_ERGEBNIS = [
+  [/^gr/i, 'Konform (grün)', '#047857'],
+  [/^gel/i, 'Gültig, mit Warnungen (gelb)', '#F08300'],
+  [/^rot/i, 'Nicht konform (rot)', '#B42318'],
+];
+
+/**
+ * Angaben für pbBerichtHtml (js/pruefbericht.js) aus der Zeile, dem gelesenen Bericht des
+ * Prüfwerkzeugs (pbRohbericht) und dem Inhalt der Rechnung (pbInhalt). Das Ergebnis ist das
+ * gespeicherte, wie in der Tabelle. Die Befunde kommen aus dem Bericht.
+ */
+function _monBerichtDaten(r, roh, inhalt, bericht) {
+  const [, ergebnis, akzent] = MON_BERICHT_ERGEBNIS.find(([re]) => re.test(r.konform || '')) || [null, r.konform || '', '#17509E'];
+  const hinweis = _monHinweis(r);
+  return {
+    titel: 'Prüfbericht' + (r.nummer ? ' ' + r.nummer : ''),
+    nummer: r.nummer,
+    zeilen: [
+      ['Rechnungsnummer', r.nummer], ['Rechnungsdatum', _monDate(r.datum)], ['Betrag', _monGeld(r.brutto, r)],
+      ['Rechnungssteller', r.steller], ['Rechnungsempfänger', r.empf], ['Werk', [r.werk, r.richtung].filter(Boolean).join(', ')],
+      ['Prüfung', roh.werkzeug], ['Geprüft am', _monZeit(roh.zeit)], ['Ergebnis', ergebnis],
+      ['Einordnung', hinweis !== ergebnis ? hinweis : ''],
+    ],
+    akzent,
+    befunde: roh.befunde,
+    leer: 'Keine Befunde.',
+    inhalt,
+    csp: true,
+    fuss: [
+      bericht && bericht.url ? { text: 'Originalbericht des Prüfwerkzeugs (XML, im Archiv)', url: bericht.url } : '',
+      'Erstellt im Rechnungsmonitoring am ' + _monZeit(new Date().toISOString()) + ' aus dem gespeicherten Bericht und der E-Rechnung.',
+    ],
+  };
+}
+
+/** XML der E-Rechnung: die Datei selbst oder die in der PDF eingebettete (ZUGFeRD), sonst ''. */
+async function _monRechnungsXml(r, laden) {
+  const xmlDatei = r.ext === 'xml' ? r : (r.dateien || []).find(d => d.ext === 'xml' && d.label === 'XML');
+  if (xmlDatei && xmlDatei.listId && xmlDatei.itemId) return (await laden(xmlDatei)).text();
+  if (r.ext !== 'pdf' || !r.listId || !r.itemId || !window.pdfjsLib) return '';
+  const puffer = await (await laden(r)).arrayBuffer();
+  if (puffer.byteLength > 30 * 1024 * 1024) return '';
+  // Aufräumen über die Ladeaufgabe: Das Dokument selbst hat in pdf.js 6 kein destroy()
+  const laden2 = window.pdfjsLib.getDocument({ data: new Uint8Array(puffer), isEvalSupported: false });
+  try {
+    const doc = await laden2.promise;
+    // pdf.js 6 liefert eine Map ohne Inhalt (der kommt über getAttachmentContent), ältere ein Objekt mit content
+    const roh = await doc.getAttachments();
+    const anlagen = roh instanceof Map ? [...roh].map(([id, a]) => Object.assign({ id }, a)) : Object.entries(roh || {}).map(([id, a]) => Object.assign({ id }, a));
+    const xml = anlagen.find(a => /^(factur-x|zugferd-invoice|xrechnung)\.xml$/i.test(a.filename || ''))
+      || anlagen.find(a => /\.xml$/i.test(a.filename || ''));
+    if (!xml) return '';
+    const bytes = xml.content || (typeof doc.getAttachmentContent === 'function' ? await doc.getAttachmentContent(xml.id) : null);
+    return bytes ? new TextDecoder('utf-8').decode(bytes) : '';
+  } finally {
+    laden2.destroy();
+  }
+}
+
+/**
+ * Prüfbericht im Layout der Mail an Lieferanten in einem neuen Fenster. Die gespeicherten
+ * Dateien werden nur gelesen, nie als HTML geöffnet: Die Seite baut die App aus maskierten
+ * Texten (pbEsc), mit einer CSP ohne Skripte. Das Fenster bekommt keinen Zugriff auf die App.
+ */
+async function _monBerichtOeffnen(r) {
+  const bericht = (r.dateien || []).find(d => d.label === 'KoSIT-Bericht' && d.listId && d.itemId);
+  if (!bericht) return;
+  const fenster = window.open('', '_blank');
+  if (fenster) fenster.opener = null;
+  try {
+    const token = await acquireToken(SP.scopes);
+    const laden = async d => {
+      const resp = await fetch(`${SP.graphBase}/sites/${_monSiteId}/lists/${d.listId}/items/${d.itemId}/driveItem/content`,
+        { headers: { 'Authorization': `Bearer ${token}` } });
+      if (!resp.ok) throw new Error(`Datei (${resp.status})`);
+      return resp;
+    };
+    const roh = pbRohbericht(await (await laden(bericht)).text());
+    // Ohne Inhalt der Rechnung bleibt der Bericht vollständig, nur der letzte Abschnitt fehlt
+    let inhalt = [];
+    try {
+      const xml = await _monRechnungsXml(r, laden);
+      const doc = xml ? new DOMParser().parseFromString(xml, 'application/xml') : null;
+      if (doc && !doc.getElementsByTagName('parsererror').length) inhalt = pbInhalt(doc.documentElement);
+    } catch (e) { console.warn('Prüfbericht ohne Rechnungsinhalt:', e); }
+    const html = pbBerichtHtml(_monBerichtDaten(r, roh, inhalt, bericht));
+    const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+    if (fenster) fenster.location = url; else window.open(url, '_blank', 'noopener');
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (e) {
+    if (fenster) fenster.close();
+    window.alert(`Der Prüfbericht ließ sich nicht öffnen: ${e.message || e}`);
+  }
 }
 
 function _monZeileUmschalten(tr) {
@@ -2888,6 +2992,12 @@ function monInitFilterEvents() {
       if (r) ugDialogOeffnen(r, () => { _monMarkDupes(_monRecords); _monApply(); });
       return;
     }
+    const ber = e.target.closest('[data-bericht]');
+    if (ber && typeof pbBerichtHtml === 'function') {
+      const r = _monRows[Number(ber.getAttribute('data-bericht'))];
+      if (r) { e.preventDefault(); _monBerichtOeffnen(r); }
+      return;
+    }
     const ver = e.target.closest('[data-versionen]');
     if (ver) { _monVersionenZeigen(ver); return; }
     const verDatei = e.target.closest('[data-ver-datei]');
@@ -2935,5 +3045,5 @@ if (typeof module !== 'undefined' && module.exports) {
     _monPartnerSicher, _monZeit, _monSortVal, _monMatchBase, _monMatchFlag, _monMitNeuenSpalten, _monLibErlaubt, _monIstMahnung,
     _monMarkierungAnwenden, _monKeineRechnung, _monPasstRichtung, _monMarkKnopf,
     _monLibsZumAktualisieren, _monDateienTauschen, _monBuchungText, _monPruefungOffen, _monBankKlaeren, _monVierAugen, _monPruefStand,
-    _monErledigt, _monErledigtZelle, _monAlterText, _monZelle, _monGelesen, _monDatenKnopf, _monKonPill };
+    _monErledigt, _monErledigtZelle, _monAlterText, _monZelle, _monGelesen, _monDatenKnopf, _monKonPill, _monBerichtDaten };
 }

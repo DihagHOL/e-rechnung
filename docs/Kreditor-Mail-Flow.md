@@ -149,7 +149,9 @@ Gesellschaft des Postfachs (aus `?werk=`), nicht den Empfänger aus der Rechnung
 fehlerhaften Rechnungen oft falsch drinsteht. Die Befunde stehen nur im Anhang, einem
 Prüfbericht im selben Layout für XRechnung (KoSIT) und ZUGFeRD (Mustang): Rechnungsdaten,
 Prüfwerkzeug, Ergebnis, alle Meldungen und der Rechnungsinhalt. Der Original-Bericht von KoSIT
-liegt weiter neben der Rechnung im Archiv. Texte und Layout stehen in `api/src/kreditormail.js`.
+liegt weiter neben der Rechnung im Archiv. Die Texte stehen in `api/src/kreditormail.js`, das
+Layout des Prüfberichts in `js/pruefbericht.js` (über `api/vendor`). Dasselbe Layout zeigt das
+Monitoring unter „Bericht“.
 
 Keine Mail kommt bei sonstigen Rechnungen (PDF ohne XML, PDF/A-3 fehlt, dafür die
 800k-Einschätzung im Monitoring), bei grün und bei Ausgangsrechnungen, die im Postfach landen.
