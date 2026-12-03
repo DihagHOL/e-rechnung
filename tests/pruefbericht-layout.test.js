@@ -86,15 +86,16 @@ ohne(ohneCsp, 'Inhalt der Rechnung', 'ohne Inhalt kein Abschnitt');
 // 4) Ansicht im Monitoring: Angaben aus der Zeile, Ergebnis wie in der Tabelle
 const zeile = { nummer: 'RE1', datum: '2026-12-01', brutto: 2310.65, waehrung: 'EUR', steller: 'Lieferant GmbH', empf: 'Werk GmbH',
   werk: 'EIS', richtung: 'Eingang', konform: 'Gelb - Warnungen', meldung: 'Warnung: [BR-DE-17] Rechnungsart 386' };
-const d = M._monBerichtDaten(zeile, { werkzeug: 'KoSIT (XRechnung/EN 16931)', zeit: '2026-12-03T12:51:05Z', befunde: [] }, [], { url: 'https://sp.example/b.xml' });
+const d = M._monBerichtDaten(zeile, { werkzeug: 'KoSIT (XRechnung/EN 16931)', zeit: '2026-12-03T12:51:05Z', befunde: [] }, []);
 const z = Object.fromEntries(d.zeilen);
 gleich([z.Rechnungsnummer, z.Rechnungsdatum, z.Werk, z['Geprüft am'], z.Ergebnis], ['RE1', '01.12.2026', 'EIS, Eingang', '03.12.2026 13:51', 'Gültig, mit Warnungen (gelb)'],
   'Monitoring: Nummer, Datum, Werk, Zeit in deutscher Zeit, Ergebnis');
 assert.ok(/2\.310,65/.test(z.Betrag), 'Betrag deutsch: ' + z.Betrag); n++;
-gleich([d.akzent, d.csp, d.leer, d.fuss[0]], ['#F08300', true, 'Keine Befunde.', { text: 'Originalbericht des Prüfwerkzeugs (XML, im Archiv)', url: 'https://sp.example/b.xml' }],
-  'Monitoring: Farbe gelb, CSP, Text ohne Befunde, Link zum Original');
+gleich([d.akzent, d.csp, d.leer, d.fuss.length, /^Erstellt im Rechnungsmonitoring am /.test(d.fuss[0])], ['#F08300', true, 'Keine Befunde.', 1, true],
+  'Monitoring: Farbe gelb, CSP, Text ohne Befunde, kein Link zum Originalbericht');
+ohne(P.pbBerichtHtml(d), '<a ', 'Monitoring: keine Links im Bericht');
 hat(z.Einordnung, 'BR-DE-17', 'Monitoring: Einordnung wie der Hinweis in der Tabelle');
-gleich(['Gruen - KoSIT ok', 'Rot - Fehler', 'Ungeprueft'].map(k => M._monBerichtDaten(Object.assign({}, zeile, { konform: k }), { befunde: [] }, [], null).akzent),
+gleich(['Gruen - KoSIT ok', 'Rot - Fehler', 'Ungeprueft'].map(k => M._monBerichtDaten(Object.assign({}, zeile, { konform: k }), { befunde: [] }, []).akzent),
   ['#047857', '#B42318', '#17509E'], 'Monitoring: Farbe grün, rot, sonst Azurblau');
 hat(P.pbBerichtHtml(d), '<title>Prüfbericht RE1</title>', 'Monitoring: Titel mit Nummer');
 

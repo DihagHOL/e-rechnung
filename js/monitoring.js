@@ -1814,9 +1814,11 @@ function _monZelle(id, r, idx) {
     case 'notiz':    return `<td class="mon-mehrzeilig">${_esc(bh ? bh.notiz : '')}</td>`;
     case 'links': {
       const kurz = { 'KoSIT-Bericht': 'Bericht', 'Lesbares PDF': 'Lesbar' };
-      // Bericht: Klick zeigt den Prüfbericht (_monBerichtOeffnen), der Link selbst führt zur Datei
-      const chip = (url, text, tip, bericht) => `<a class="mon-datei" href="${_esc(url)}" target="_blank" rel="noopener" title="${_esc(tip)}"`
-        + `${bericht ? ` data-bericht="${idx}"` : ''}>${_esc(text)}</a>`;
+      // Bericht: Klick zeigt den Prüfbericht (_monBerichtOeffnen). Die gespeicherte Datei des
+      // Prüfwerkzeugs bleibt im Archiv und wird nicht verlinkt (Denis, 03.12.2026).
+      const chip = (url, text, tip, bericht) => bericht
+        ? `<a class="mon-datei" href="#" role="button" title="${_esc(tip)}" data-bericht="${idx}">${_esc(text)}</a>`
+        : `<a class="mon-datei" href="${_esc(url)}" target="_blank" rel="noopener" title="${_esc(tip)}">${_esc(text)}</a>`;
       // Anlagen aus derselben Mail: eine einzelne als Link, mehrere als Zähler (Liste in den Details)
       const anl = r.anlagen || [];
       const ersteAnlage = (r.dateien || []).find(d => d.anlage);
@@ -1940,8 +1942,7 @@ function _monDetail(r, idx) {
   const b = r.bh;
   const dateien = [r.url ? `<a href="${_esc(r.url)}" target="_blank" rel="noopener">${r.ext ? 'Original (' + _esc(r.ext.toUpperCase()) + ')' : 'Original'} ↗</a>` : '']
     .concat((r.dateien || []).map(d => d.label === 'KoSIT-Bericht'
-      ? `<a href="${_esc(d.url)}" target="_blank" rel="noopener" data-bericht="${idx}">Prüfbericht ↗</a><br>`
-        + `<a href="${_esc(d.url)}" target="_blank" rel="noopener">Originalbericht des Prüfwerkzeugs (XML) ↗</a>`
+      ? `<a href="#" role="button" data-bericht="${idx}">Prüfbericht ↗</a>`
       : `<a href="${_esc(d.url)}" target="_blank" rel="noopener">${_esc(d.label)} ↗</a>`))
     .filter(Boolean).join('<br>');
   const aktionen = (b ? `<button type="button" class="bh-btn" data-bh="${idx}">Bearbeiten</button>` : _monMarkKnopf(r, idx))
@@ -2175,7 +2176,7 @@ const MON_BERICHT_ERGEBNIS = [
  * Prüfwerkzeugs (pbRohbericht) und dem Inhalt der Rechnung (pbInhalt). Das Ergebnis ist das
  * gespeicherte, wie in der Tabelle. Die Befunde kommen aus dem Bericht.
  */
-function _monBerichtDaten(r, roh, inhalt, bericht) {
+function _monBerichtDaten(r, roh, inhalt) {
   const [, ergebnis, akzent] = MON_BERICHT_ERGEBNIS.find(([re]) => re.test(r.konform || '')) || [null, r.konform || '', '#17509E'];
   const hinweis = _monHinweis(r);
   return {
@@ -2193,7 +2194,6 @@ function _monBerichtDaten(r, roh, inhalt, bericht) {
     inhalt,
     csp: true,
     fuss: [
-      bericht && bericht.url ? { text: 'Originalbericht des Prüfwerkzeugs (XML, im Archiv)', url: bericht.url } : '',
       'Erstellt im Rechnungsmonitoring am ' + _monZeit(new Date().toISOString()) + ' aus dem gespeicherten Bericht und der E-Rechnung.',
     ],
   };
@@ -2249,7 +2249,7 @@ async function _monBerichtOeffnen(r) {
       const doc = xml ? new DOMParser().parseFromString(xml, 'application/xml') : null;
       if (doc && !doc.getElementsByTagName('parsererror').length) inhalt = pbInhalt(doc.documentElement);
     } catch (e) { console.warn('Prüfbericht ohne Rechnungsinhalt:', e); }
-    const html = pbBerichtHtml(_monBerichtDaten(r, roh, inhalt, bericht));
+    const html = pbBerichtHtml(_monBerichtDaten(r, roh, inhalt));
     const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
     if (fenster) fenster.location = url; else window.open(url, '_blank', 'noopener');
     setTimeout(() => URL.revokeObjectURL(url), 60000);

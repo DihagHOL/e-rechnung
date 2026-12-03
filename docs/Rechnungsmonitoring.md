@@ -82,8 +82,8 @@ Prüfung, Ergebnis wie in der Tabelle, alle Befunde und der Inhalt der Rechnung.
 liest die App aus dem gespeicherten Bericht (`…_KoSIT-Bericht.xml`, von KoSIT oder Mustang),
 den Inhalt aus der XML oder aus der in der PDF eingebetteten XML (ZUGFeRD). Fehler zu Leitweg,
 elektronischer Adresse und Geschäftsprozess heißen dort „Hinweis“, Verstöße der PDF-Hülle
-„PDF/A“. Der gespeicherte Bericht bleibt unverändert im Archiv, der Link „Originalbericht des
-Prüfwerkzeugs“ steht unter dem Bericht und in den Details. Vorher öffnete „Bericht“ die rohe XML.
+„PDF/A“. Der gespeicherte Bericht bleibt unverändert im Archiv und ist im Monitoring nicht
+verlinkt, nur der Versionsverlauf nennt die Datei. Vorher öffnete „Bericht“ die rohe XML.
 
 **Rechnungsnummer:** Sie steht im `Title`. Bei XML-Dateien setzt SharePoint den `Title`
 selbst auf den Dateinamen (`20261967_DE811979246.xml`), auch wenn der Flow die Nummer
