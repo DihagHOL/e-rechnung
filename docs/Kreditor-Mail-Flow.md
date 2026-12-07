@@ -172,7 +172,8 @@ aktualisieren“:
    - Ursprüngliche Postfachadresse: das Rechnungspostfach des Werks (dasselbe wie im Trigger)
    - An: bevorzugt die Mailadresse, die der Lieferant in der E-Rechnung als Kommunikationsweg
      angibt (`mail.an`: BT-43 Ansprechpartner, sonst BT-34 elektronische Adresse, nur echte
-     Adressen, keine noreply). Fehlt sie, der Absender der Rechnungsmail (Reply-To, sonst From):
+     Adressen, keine noreply und keine eigenen). Seit 07.12.2026 gilt sie auch, wenn ihre Domain
+     nicht zum Absender passt. Fehlt sie, der Absender der Rechnungsmail (Reply-To, sonst From):
      ```
      if(empty(body('HTTP_1')?['kreditorAktion']?['mail']?['an']), if(empty(triggerOutputs()?['body/replyTo']), triggerOutputs()?['body/from'], triggerOutputs()?['body/replyTo']), body('HTTP_1')?['kreditorAktion']?['mail']?['an'])
      ```
@@ -227,7 +228,7 @@ Das Konto der Outlook-Verbindung braucht „Senden als“ auf das Werks-Postfach
 Schlägt der Versand fehl, läuft der Flow weiter, die Rechnung ist abgelegt, und KreditorMails
 zeigt den Fehler.
 
-Die Mail geht an den Absender der Rechnungsmail. Hat ein Kollege die Rechnung weitergeleitet,
+Steht in der E-Rechnung keine Mailadresse, geht die Mail an den Absender der Rechnungsmail. Hat ein Kollege die Rechnung weitergeleitet,
 bekommt er die Mail und gibt sie an den Lieferanten weiter. Im Monitoring steht danach in der
 Spalte „Lieferant informiert“ „Ja“, die aufgeklappte Zeile zeigt unter „Mails“ Art, Empfänger
 und Versandzeit.

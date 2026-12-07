@@ -35,15 +35,16 @@ gleich(/Mit freundlichen Grüßen\n/.test(kreditorMail({ richtung: 'Eingang', we
 enthaelt(rot.html, '#B42318', 'rote Akzentfarbe');
 enthaelt(kreditorMail({ richtung: 'Eingang', werk: 'HOL', daten, kreditorAktion: { art: 'abweichung' } }).text, 'Mit freundlichen Grüßen\nDIHAG Holding GmbH', 'Gruß HOL');
 
-// 1a) Empfänger: Adresse aus der E-Rechnung nur mit der Domain des Absenders der Rechnungsmail,
-// sonst null (Flow nimmt den Absender der Rechnungsmail)
+// 1a) Empfänger: zuerst die Adresse aus der E-Rechnung (seit 07.12.2026 auch mit anderer Domain als
+// der Absender), ohne sie null (Flow nimmt den Absender der Rechnungsmail). Eigene Adressen zählen nicht.
 gleich([rot.an, rot.anQuelle], [null, ''], 'ohne Adresse in der Rechnung');
 const mitMail = (d, absender = 'buchhaltung@lieferant.de') => kreditorMail({ richtung: 'Eingang', werk: 'WGC',
   daten: Object.assign({}, daten, d), kreditorAktion: { art: 'abweichung' } }, { absender });
 gleich([mitMail({ stellerMail: ' rechnung@lieferant.de ' }).an, mitMail({ stellerMail: 'rechnung@lieferant.de' }).anQuelle], ['rechnung@lieferant.de', 'rechnung'], 'Adresse aus der Rechnung');
 gleich(mitMail({ stellerMail: 'rechnung@lieferant.de' }, 'scan@mail.lieferant.de').an, 'rechnung@lieferant.de', 'Subdomain des Absenders');
-gleich(mitMail({ stellerMail: 'opfer@fremd.de' }).an, null, 'andere Domain als der Absender: nicht');
-gleich(mitMail({ stellerMail: 'rechnung@lieferant.de' }, '').an, null, 'ohne Absender: nicht');
+gleich(mitMail({ stellerMail: 'rechnung@abrechnung-dienst.de' }).an, 'rechnung@abrechnung-dienst.de', 'andere Domain als der Absender: trotzdem die aus der XML');
+gleich(mitMail({ stellerMail: 'rechnung@lieferant.de' }, '').an, 'rechnung@lieferant.de', 'ohne Absender: die aus der XML');
+gleich(mitMail({ stellerMail: 'rechnung@dihag-gienanth.com' }).an, null, 'eigene Adresse aus der XML nicht');
 gleich(mitMail({ nummer: 'R-1 <a href=x>Jetzt zahlen</a> ' + 'x'.repeat(60) }).betreff,
   'Hinweis zu Ihrer E-Rechnung R-1ahrefxJetztzahlen/a' + 'x'.repeat(18), 'Betreff: Nummer nur mit sicheren Zeichen, höchstens 40');
 gleich(mitMail({ stellerMail: 'noreply@lieferant.de' }).an, null, 'noreply aus der Rechnung nicht');
@@ -154,7 +155,7 @@ const aufruf = async (xml, absender = 'buchhaltung@muster-maschinenbau.de') => (
   gleich([r.daten.stellerMail, r.kreditorAktion.mail.an], ['', null], 'GLN ist keine Mailadresse');
 
   r = await aufruf(mitKontakt('mailto:opfer@fremd.de', null));
-  gleich([r.daten.stellerMail, r.kreditorAktion.mail.an], ['opfer@fremd.de', null], 'Adresse einer fremden Domain: kein an');
+  gleich([r.daten.stellerMail, r.kreditorAktion.mail.an], ['opfer@fremd.de', 'opfer@fremd.de'], 'Adresse mit anderer Domain als der Absender: aus der XML');
 
   r = await aufruf(ausgang, 'buchhaltung@walze-coswig.de');
   gleich([r.richtung, r.kreditorAktion && r.kreditorAktion.art, !!(r.kreditorAktion && r.kreditorAktion.mail)], ['Ausgang', 'abweichung', false], 'Ausgang: keine Mail');

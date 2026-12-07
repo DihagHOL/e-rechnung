@@ -19,14 +19,16 @@
  * aus der Rechnung: Der steht bei fehlerhaften Rechnungen oft falsch oder gar nicht drin.
  *
  * Empfänger: mail.an ist die Mailadresse, die der Lieferant in der E-Rechnung als
- * Kommunikationsweg angibt (BT-43 Ansprechpartner, sonst BT-34 elektronische Adresse),
- * aber nur, wenn sie zur Domain des Absenders der Rechnungsmail passt (?absender= vom
- * Flow). Die Adresse in der Rechnung kann jeder frei wählen. Ohne passende Domain ist
- * mail.an null und der Flow schreibt an den Absender der Rechnungsmail.
+ * Kommunikationsweg angibt (BT-43 Ansprechpartner, sonst BT-34 elektronische Adresse).
+ * Bei E-Rechnungen gilt zuerst die Adresse aus der XML (Denis, 07.12.2026). Bis dahin
+ * musste sie zur Domain des Absenders der Rechnungsmail passen. Eigene Adressen und
+ * noreply zählen nicht. Ohne Adresse ist mail.an null und der Flow schreibt an den
+ * Absender der Rechnungsmail (Reply-To, sonst From).
  * Die Rechnungsnummer im Betreff ist auf unverfängliche Zeichen gekürzt.
  */
 
 const { DOMParser } = require('@xmldom/xmldom');
+const { istInterneAdresse } = require('./werk');
 // Layout des Prüfberichts: js/pruefbericht.js, nach vendor/ kopiert (scripts/sync.js)
 const { PB_F: F, PB_SCHRIFT: SCHRIFT, pbInhalt, pbBerichtHtml } = require('../vendor/pruefbericht.js');
 
@@ -232,9 +234,9 @@ function kreditorMail(res, opt) {
     [v.titel, ...angaben.map(([k, w]) => `${k}: ${w}`)].join('\n'),
     ...v.schluss, [GRUSS, firma].filter(Boolean).join('\n')].join('\n\n');
 
-  // Empfänger aus der E-Rechnung nur mit der Domain des Absenders, sonst entscheidet der Flow
+  // Empfänger: zuerst die Adresse aus der XML, ohne sie entscheidet der Flow (Absender der Rechnungsmail)
   const kandidat = mailOk(d.stellerMail) ? String(d.stellerMail).trim() : '';
-  const an = kandidat && gleicheDomain(kandidat, opt && opt.absender) ? kandidat : null;
+  const an = kandidat && !istInterneAdresse(kandidat) ? kandidat : null;
   const nr = _betreffNummer(d.nummer);
   return { art: v.art, betreff: v.betreff + (nr ? ' ' + nr : ''), html: _mailHtml(v, angaben, firma), text, anhang,
     an, anQuelle: an ? 'rechnung' : '' };
