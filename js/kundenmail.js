@@ -36,6 +36,21 @@ function kundenMailFinden(eintraege, d) {
 }
 
 /**
+ * Rechnungsadresse für das Formular (BT-49). Zuerst gilt die gemerkte Adresse, an die die
+ * Rechnungsmail des Kunden geht, erst ohne sie die Adresse vom Beleg (Denis, 07.12.2026).
+ * So steht in der E-Rechnung dieselbe Adresse, an die versendet wird.
+ * Rückgabe { mail, cc, quelle: 'gemerkt' | 'beleg' | '', eintrag, beleg }. beleg ist die
+ * Adresse vom Beleg, wenn sie von der gemerkten abweicht, sonst ''.
+ */
+function kundenMailWahl(eintraege, d, ausBeleg) {
+  const beleg = String(ausBeleg || '').trim();
+  const e = kundenMailFinden(eintraege, d);
+  if (!e) return { mail: beleg, cc: '', quelle: beleg ? 'beleg' : '', eintrag: null, beleg: '' };
+  const gleich = kundenMailListe(beleg).join(';').toLowerCase() === kundenMailListe(e.mail).join(';').toLowerCase();
+  return { mail: String(e.mail).trim(), cc: String(e.cc || '').trim(), quelle: 'gemerkt', eintrag: e, beleg: beleg && !gleich ? beleg : '' };
+}
+
+/**
  * Betreff der Rechnungsmail nach der Vorgabe des Kunden, sonst ''.
  * Ein Wort wie „Invoice“ oder „Faktura“ ersetzt „Rechnung“ im üblichen Betreff
  * („Invoice 92001234 – Eisenwerk Arnstadt GmbH“). Eine Vorgabe mit Platzhaltern wird ganz
@@ -155,6 +170,6 @@ function kundenMailZeilen(text) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { kundenMailFinden, kundenBetreff, kundenMailIstEigen, kundenMailListe, kundenMailGueltig, kundenMailImKonzern,
+  module.exports = { kundenMailFinden, kundenMailWahl, kundenBetreff, kundenMailIstEigen, kundenMailListe, kundenMailGueltig, kundenMailImKonzern,
     kundenMailAbweichung, kundenMailUebernehmen, kundenMailZeilen };
 }

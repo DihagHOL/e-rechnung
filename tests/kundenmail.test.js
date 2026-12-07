@@ -1,6 +1,6 @@
 // node tests/kundenmail.test.js
 const assert = require('assert');
-const { kundenMailFinden, kundenBetreff, kundenMailIstEigen, kundenMailListe, kundenMailGueltig, kundenMailImKonzern,
+const { kundenMailFinden, kundenMailWahl, kundenBetreff, kundenMailIstEigen, kundenMailListe, kundenMailGueltig, kundenMailImKonzern,
   kundenMailAbweichung, kundenMailUebernehmen, kundenMailZeilen } = require('../js/kundenmail.js');
 
 let n = 0;
@@ -90,6 +90,16 @@ gleich(ab({ kundennummer: '900003', kaeufer: 'Neukunde AG', kaeufermail: 'neu@ne
 gleich(ab({ kundennummer: '900001', kaeufermail: 'x@y.de', leitwegid: '991-1' }), null, 'Leitweg-ID statt Mail');
 gleich(ab({ kundennummer: '900001', kaeufermail: '' }), null, 'leer');
 gleich(kundenMailAbweichung(liste, { gesellschaft: 'WGC', kundennummer: '900008', kaeufer: 'Neukunde AG', kaeufermail: 'rechnung@beispielguss.de' }), null, 'anderes Werk zählt nicht');
+
+// Wahl fürs Formular: zuerst die gemerkte Adresse (an sie geht die Mail), dann die vom Beleg (07.12.2026)
+const wahl = (d, beleg) => { const w = kundenMailWahl(liste.concat([{ werk: 'ZAI', kundennummer: '900004', name: 'Mit Kopie AG', mail: 'ap@kopie.example', cc: 'chef@kopie.example' }]), Object.assign({ gesellschaft: 'ZAI' }, d), beleg); return [w.mail, w.cc, w.quelle, w.beleg]; };
+gleich(wahl({ kundennummer: '900001' }, 'andere@beispielguss.de'), ['rechnung@beispielguss.de', '', 'gemerkt', 'andere@beispielguss.de'], 'gemerkte vor Beleg, Beleg wird genannt');
+gleich(wahl({ kundennummer: '900001' }, 'RECHNUNG@beispielguss.de'), ['rechnung@beispielguss.de', '', 'gemerkt', ''], 'Beleg gleich der gemerkten');
+gleich(wahl({ kundennummer: '900001' }, ''), ['rechnung@beispielguss.de', '', 'gemerkt', ''], 'ohne Beleg');
+gleich(wahl({ kundennummer: '900004' }, 'x@kopie.example'), ['ap@kopie.example', 'chef@kopie.example', 'gemerkt', 'x@kopie.example'], 'Kopie gehört zur gemerkten');
+gleich(wahl({ kundennummer: '900099', kaeufer: 'Neu AG' }, 'rechnung@neu.example'), ['rechnung@neu.example', '', 'beleg', ''], 'ohne gemerkte gilt der Beleg');
+gleich(wahl({ kundennummer: '900099', kaeufer: 'Neu AG' }, ''), ['', '', '', ''], 'nichts');
+gleich(wahl({ gesellschaft: 'SHB', kundennummer: '900001' }, 'b@x.example'), ['b@x.example', '', 'beleg', ''], 'gemerkte im anderen Werk zählt nicht');
 
 // Betreff je Kunde (EWA-Kundenliste: Wort oder Vorlage mit Platzhaltern)
 const TAB = String.fromCharCode(9);
