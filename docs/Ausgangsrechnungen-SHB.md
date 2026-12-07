@@ -30,6 +30,14 @@ XRechnung verlangt Ansprechpartner, Telefon und E-Mail (BR-DE-5 bis 7). Steht �
 
 „Rechnungs-Mail : …“ im Kopf ist die Rechnungsmail des Kunden (BT-49). Eine Adresse mit der Domain des Rechnungsstellers wird dafür nicht genommen.
 
+## Öffentliche Auftraggeber
+
+Steht „Leitweg-ID: …“ auf dem Beleg, übernimmt der Konverter sie als Käuferreferenz (BT-10) und als elektronische Adresse des Käufers mit der Kennung 0204 (BT-49). Das gilt seit 07.12.2026 für alle Werke. Erkannt werden auch „Leitweg ID“ und „Leitweg-Nr.“, der Wert muss in derselben Zeile stehen. Übernommen wird die Leitweg-ID nur mit gültiger Prüfziffer (ISO 7064 Mod 97-10). Ist sie falsch gelesen, bleibt das Feld leer und muss im Formular eingetragen werden.
+
+Für Rechnungen an eine Bundesbehörde druckt OPTI „Leitweg-ID : …“ und die Veraktungsnummer aus dem Auftrag als „Bestellung : …“ (BT-13). Das „PEPPOL-Präfix 0204“ aus dem Auftrag setzt der Konverter selbst. Anerkannte Lieferscheine und Nachweise kommen als Anlage in die Rechnung. Exportiert wird als XRechnung, eingereicht über das Rechnungsportal des Bundes (OZG-RE), Registrierung über „Mein Unternehmenskonto“ (ELSTER). Eine zusätzliche PDF an die Behörde entfällt.
+
+## Zahlung und Hinweise
+
 Zahlungsbedingung („Zahlungseingang : Bis zum …“, „Zahlungsbedingung: 100 % Vorkasse“, „Payment Terms“, „Receipt of payment“) und Preisstellung kommen in die Hinweise. Die Zeile „Zahlungsbedingung: …“ wird BT-20, das Datum aus „Bis zum“ die Fälligkeit. Steht auf dem Beleg keine Zahlungsbedingung, fehlt beides, und KoSIT meldet BR-CO-25. Das Formular verlangt deshalb ein Fälligkeitsdatum oder eine Zahlungsbedingung (Zeile „Zahlungsbedingung: …“ im Hinweis), sonst bricht der Export ab. Das gilt für alle Werke und für die Mail.
 
 ## Gescannte Belege

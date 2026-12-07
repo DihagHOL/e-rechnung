@@ -361,6 +361,13 @@ function extractInvoiceDataFromItems(allItems) {
     if (rm && !(domain(result.verkaeuferemail) && domain(rm[1]) === domain(result.verkaeuferemail))) result.kaeufermail = rm[1];
   }
 
+  // Leitweg-ID öffentlicher Auftraggeber (BT-10, BT-49 mit 0204), wenn das ERP sie druckt
+  // („Leitweg-ID: 04011000-1234512345-06“, öffentliche Auftraggeber, 07.12.2026). Alle Werke.
+  if (!result.leitwegid) {
+    const lw = _leitwegAusText(fullText);
+    if (lw) result.leitwegid = lw;
+  }
+
   // Steuerkategorie für 0%-Positionen erkennen (UNTDID 5305: K/AE/G)
   Object.assign(result, _detectTaxCategory(fullText, result));
 
@@ -759,6 +766,38 @@ function _shbZahlungskonto(fullText) {
   const bicM = m[2].match(/BIC\s*:?\s*([A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?)\b/);
   const bic = reg.iban && iban.slice(4, 12) === reg.iban.slice(4, 12) ? reg.bic : (bicM ? bicM[1] : '');
   return bic ? { iban, bic } : { iban };
+}
+
+/**
+ * Leitweg-ID aus der Zeile „Leitweg-ID: …“ (auch „Leitweg ID“, „Leitweg-Nr.“).
+ * Aufbau nach KoSIT: Grobadressierung (2 bis 12 Ziffern), Feinadressierung (optional,
+ * bis 30 Buchstaben oder Ziffern), Prüfziffer (2 Ziffern), getrennt durch Bindestriche.
+ * Übernommen wird sie nur mit gültiger Prüfziffer, damit ein Lesefehler keine falsche
+ * Adresse ergibt. Rückgabe in der Form „04011000-1234512345-06“ oder ''.
+ */
+function _leitwegAusText(text) {
+  const re = /Leitweg\W{0,2}(?:ID|Nr|Nummer)?\.?[^\S\n]*[:;]?[^\S\n]*([^\n]{4,80})/gi;
+  let m;
+  while ((m = re.exec(String(text || '')))) {
+    const t = m[1].match(/[A-Za-z0-9]+/g) || [];
+    if (!/^\d{2,12}$/.test(t[0] || '')) continue;
+    const kandidaten = [[t[0], t[1], t[2]], [t[0], '', t[1]]];
+    for (const [grob, fein, pz] of kandidaten) {
+      if (!/^\d{2}$/.test(pz || '') || (fein && !/^[A-Za-z0-9]{1,30}$/.test(fein))) continue;
+      if (_leitwegPruefziffer(grob + fein) === pz) return fein ? `${grob}-${fein}-${pz}` : `${grob}-${pz}`;
+    }
+  }
+  return '';
+}
+
+/** Prüfziffer der Leitweg-ID (ISO 7064 Modulo 97-10, Buchstaben A=10 bis Z=35). */
+function _leitwegPruefziffer(s) {
+  let rest = 0;
+  for (const c of String(s).toUpperCase() + '00') {
+    const z = /[A-Z]/.test(c) ? String(c.charCodeAt(0) - 55) : c;
+    for (const d of z) rest = (rest * 10 + Number(d)) % 97;
+  }
+  return String(98 - rest).padStart(2, '0');
 }
 
 /** IBAN-Prüfziffer (ISO 13616, Modulo 97). */

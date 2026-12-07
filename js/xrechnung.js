@@ -8,7 +8,7 @@ function buildXML(data, profile = 'xrechnung') {
   // ZUGFeRD für Kunden im Inland im ZUGFeRD-Profil XRECHNUNG, sonst EN 16931:
   // Factur-X-Leser im Ausland kennen das deutsche Profil nicht. zugferd.js liest das Profil aus dem XML.
   // Den Geschäftsprozess (BT-23) schreiben wir immer, auch im Profil EN 16931. Bis 12/2026 fehlte er
-  // dort, und die Prüfung meldete „Business process MUST be provided“ (SHB 2600718, Liebherr).
+  // dort, und die Prüfung meldete „Business process MUST be provided“ (SHB, 07.12.2026).
   // BR-DE-21 bleibt bei EN 16931 als Hinweis, weil die Kennung (BT-24) nicht die der XRechnung ist.
   const zugferdEN = profile === 'zugferd' && String(data.kaeuferland || 'DE').toUpperCase() !== 'DE';
   const guideline = zugferdEN

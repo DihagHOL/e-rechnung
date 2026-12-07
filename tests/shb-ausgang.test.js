@@ -196,7 +196,7 @@ gleich([ocrPos[0].menge, ocrPos.length, summe(ocrPos)], [3, 2, 5175.3], 'OCR: �
 gleich(ctx.konto(KONTO_01.join(NL).replace('BIC: DEUTDE8EXXX', 'BIC: DEUTDE8SEXXX')), { iban: 'DE77820700000338669501', bic: 'DEUTDE8EXXX' }, 'OCR: verlesener BIC → BIC aus den Stammdaten');
 gleich(ctx.konto(KONTO_01.join(NL).replace('6695 01', '6595 01')), {}, 'OCR: IBAN mit falscher Prüfziffer wird nicht übernommen');
 
-// 8) „Ihr Ansprechpartner“ (Liebherr-Beleg 2600718, 07.12.2026): nur der Name ohne Frau/Herr, E-Mail aus dem Kopf,
+// 8) „Ihr Ansprechpartner“ (SHB-Beleg vom 07.12.2026): nur der Name ohne Frau/Herr, E-Mail aus dem Kopf,
 //    „Ihr Zeichen“ ist der Kunde und zählt nicht. „Rechnungs-Mail“ ist die Rechnungsmail des Kunden (BT-49).
 const ap = [
   'RECHNUNG',
@@ -228,5 +228,13 @@ const items = ap.map((text, i) => ({ text, x: 40, y: 800 - i * 12, pw: 595, ph: 
 gleich(ctx.alles(items).kaeufermail, 'rechnung@kunde.example', 'Rechnungs-Mail als BT-49');
 const eigene = ap.map(z => z.replace('rechnung@kunde.example', 'rechnung@shb-guss.de')).map((text, i) => ({ text, x: 40, y: 800 - i * 12, pw: 595, ph: 842, w: text.length * 5, page: 1 }));
 gleich(ctx.alles(eigene).kaeufermail || '', '', 'Rechnungs-Mail mit eigener Domain zählt nicht als Kunde');
+
+// 9) Öffentlicher Auftraggeber (erfunden): Leitweg-ID im Kopf, Veraktungsnummer als Bestellung
+const bund = ap.filter(z => !/Rechnungs-Mail|Ust-Id/.test(z))
+  .map(z => z.replace('Bestellung : 4711 Pos. 1', 'Bestellung : 02XY0000000000ABC0001'))
+  .flatMap(z => /^Kunden-Nr/.test(z) ? [z, 'Leitweg-ID : 991-12345-73'] : [z])
+  .map((text, i) => ({ text, x: 40, y: 800 - i * 12, pw: 595, ph: 842, w: text.length * 5, page: 1 }));
+const b = ctx.alles(bund);
+gleich([b.leitwegid, b.bestellnummer, b.kaeufermail || ''], ['991-12345-73', '02XY0000000000ABC0001', ''], 'Leitweg-ID und Veraktungsnummer');
 
 console.log(`shb-ausgang: ${n} Prüfungen ok`);
