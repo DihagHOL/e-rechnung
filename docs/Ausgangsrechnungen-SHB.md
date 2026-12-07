@@ -26,7 +26,9 @@ SHB druckt zwei Konten. Im Fuß steht DE07 8207 0000 0338 6695 00, die Zahlungsa
 
 ## Ansprechpartner und Hinweise
 
-XRechnung verlangt Ansprechpartner, Telefon und E-Mail (BR-DE-5 bis 7). Steht „Uns. Zeichen“ im Kopf, ist das der Ansprechpartner, Telefon und E-Mail aus dem Kopf gehen dann vor die Stammdaten. Sonst gilt „Vertrieb“ mit Zentrale und sales@shb-guss.de.
+XRechnung verlangt Ansprechpartner, Telefon und E-Mail (BR-DE-5 bis 7). Steht „Ihr Ansprechpartner“ im Kopf, ist der Name der Ansprechpartner, ohne „Frau“ oder „Herr“ (seit 07.12.2026). Sonst gilt „Uns. Zeichen“. In beiden Fällen gehen Telefon und E-Mail aus dem Kopf vor die Stammdaten. Fehlt beides, gilt „Vertrieb“ mit Zentrale und sales@shb-guss.de. „Ihr Zeichen“ ist die Kundin oder der Kunde und zählt nicht.
+
+„Rechnungs-Mail : …“ im Kopf ist die Rechnungsmail des Kunden (BT-49). Eine Adresse mit der Domain des Rechnungsstellers wird dafür nicht genommen.
 
 Zahlungsbedingung („Zahlungseingang : Bis zum …“, „Zahlungsbedingung: 100 % Vorkasse“, „Payment Terms“, „Receipt of payment“) und Preisstellung kommen in die Hinweise. Die Zeile „Zahlungsbedingung: …“ wird BT-20, das Datum aus „Bis zum“ die Fälligkeit. Steht auf dem Beleg keine Zahlungsbedingung, fehlt beides, und KoSIT meldet BR-CO-25. Das Formular verlangt deshalb ein Fälligkeitsdatum oder eine Zahlungsbedingung (Zeile „Zahlungsbedingung: …“ im Hinweis), sonst bricht der Export ab. Das gilt für alle Werke und für die Mail.
 

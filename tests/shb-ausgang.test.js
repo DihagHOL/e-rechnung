@@ -11,7 +11,8 @@ const ctx = { console: { log() {}, warn() {}, error() {} }, window: {}, Math, Da
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/parser.js'), 'utf8')
   + '\nthis.ist = _isGermanSHBInvoice; this.meta = extractMetadataGermanSHB; this.kaeufer = extractBuyerGermanSHB;'
-  + ' this.pos = extractLineItemsGermanSHB; this.konto = _shbZahlungskonto; this.steuer = _detectTaxCategory; this.lieferschein = _extractLieferschein;', ctx);
+  + ' this.pos = extractLineItemsGermanSHB; this.konto = _shbZahlungskonto; this.steuer = _detectTaxCategory; this.lieferschein = _extractLieferschein;'
+  + ' this.alles = extractInvoiceDataFromItems;', ctx);
 
 let n = 0;
 const flach = x => x === undefined ? x : JSON.parse(JSON.stringify(x));   // Arrays aus dem vm-Kontext
@@ -194,5 +195,38 @@ const ocrPos = ctx.pos(ocr.replace('3 pes.', '3 pces.').replace('10,00 €/pcs. 
 gleich([ocrPos[0].menge, ocrPos.length, summe(ocrPos)], [3, 2, 5175.3], 'OCR: „pces.“ und „E€“');
 gleich(ctx.konto(KONTO_01.join(NL).replace('BIC: DEUTDE8EXXX', 'BIC: DEUTDE8SEXXX')), { iban: 'DE77820700000338669501', bic: 'DEUTDE8EXXX' }, 'OCR: verlesener BIC → BIC aus den Stammdaten');
 gleich(ctx.konto(KONTO_01.join(NL).replace('6695 01', '6595 01')), {}, 'OCR: IBAN mit falscher Prüfziffer wird nicht übernommen');
+
+// 8) „Ihr Ansprechpartner“ (Liebherr-Beleg 2600718, 07.12.2026): nur der Name ohne Frau/Herr, E-Mail aus dem Kopf,
+//    „Ihr Zeichen“ ist der Kunde und zählt nicht. „Rechnungs-Mail“ ist die Rechnungsmail des Kunden (BT-49).
+const ap = [
+  'RECHNUNG',
+  'Stahl- und Hartgusswerk Bösdorf GmbH - Werkstr. 7 - 04249 Leipzig',
+  'MUSTER-WERK GMBH Rechnungs-Nr. : 2600903',
+  'Postfach 10',
+  'Re.-Datum : 19.11.2026',
+  'A-6710 Musterort Auftrags-Nr. : 2600013',
+  'Bestellung : 4711 Pos. 1',
+  'Kunden-Nr. : 5054',
+  'I. Ust-Id-Nr : ATU12345675',
+  'Ihr Zeichen : Frau Kundin',
+  'Rechnungs-Mail : rechnung@kunde.example',
+  'Ihr Ansprechpartner : Frau Beispiel',
+  'E-Mail : beispiel@shb-guss.de',
+  'Pos. B E S C H R E I B U N G €/ME € Gesamt',
+  '0001 Bezeichnung : Turas 2 Stk',
+  'Preis : 100,00 €/Stk 200,00 €',
+  'Rechnungsbetrag : 200,00 €',
+  'Zahlungseingang : Bis zum 19.12.2026 netto',
+  ...FUSS, ...KONTO_01,
+];
+m = ctx.meta(ap.join(NL));
+gleich([m.verkaeufkontakt, m.verkaeuferemail, m.verkaeuftel], ['Beispiel', 'beispiel@shb-guss.de', null], 'Ihr Ansprechpartner: Name ohne Frau, E-Mail aus dem Kopf, kein Telefon');
+gleich(ctx.meta(ap.join(NL).replace('Frau Beispiel', 'Herr Beispiel')).verkaeufkontakt, 'Beispiel', 'Herr fällt weg');
+gleich(ctx.meta(ap.join(NL).replace('Ihr Zeichen : Frau Kundin', 'Uns. Zeichen : Abc')).verkaeufkontakt, 'Beispiel', 'Ihr Ansprechpartner geht vor Uns. Zeichen');
+gleich(ctx.meta(ap.filter(z => !/Ansprechpartner|^E-Mail/.test(z)).join(NL)).verkaeufkontakt, undefined, 'Ihr Zeichen allein ist kein Ansprechpartner');
+const items = ap.map((text, i) => ({ text, x: 40, y: 800 - i * 12, pw: 595, ph: 842, w: text.length * 5, page: 1 }));
+gleich(ctx.alles(items).kaeufermail, 'rechnung@kunde.example', 'Rechnungs-Mail als BT-49');
+const eigene = ap.map(z => z.replace('rechnung@kunde.example', 'rechnung@shb-guss.de')).map((text, i) => ({ text, x: 40, y: 800 - i * 12, pw: 595, ph: 842, w: text.length * 5, page: 1 }));
+gleich(ctx.alles(eigene).kaeufermail || '', '', 'Rechnungs-Mail mit eigener Domain zählt nicht als Kunde');
 
 console.log(`shb-ausgang: ${n} Prüfungen ok`);

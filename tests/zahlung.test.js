@@ -65,13 +65,13 @@ gleich(r.positionen.map(p => [p.leistungVon, p.leistungBis]),
   [['2026-09-04', '2026-09-04'], ['2026-09-04', '2026-09-16'], ['', '']], 'Zeiträume je Position');
 assert.ok(xml.indexOf('</ram:ApplicableTradeTax>' + NL + '        <ram:BillingSpecifiedPeriod>') > 0, 'Zeitraum nach der Steuer'); n++;
 
-// ZUGFeRD: Inland im Profil XRECHNUNG mit BT-23, Ausland EN 16931
+// ZUGFeRD: Inland im Profil XRECHNUNG, Ausland EN 16931, beide mit BT-23 (seit 12/2026, sonst meldet die Prüfung PEPPOL-EN16931-R001)
 xml = ctx.buildXML(basis, 'zugferd');
 hat(xml, 'urn:xeinkauf.de:kosit:xrechnung_3.0', 'ZUGFeRD Inland XRechnung');
 hat(xml, 'BusinessProcessSpecifiedDocumentContextParameter', 'ZUGFeRD Inland mit BT-23');
 xml = ctx.buildXML(Object.assign({}, basis, { kaeuferland: 'AT' }), 'zugferd');
 hat(xml, '<ram:ID>urn:cen.eu:en16931:2017</ram:ID>', 'ZUGFeRD Ausland EN 16931');
-ohne(xml, 'BusinessProcessSpecifiedDocumentContextParameter', 'ZUGFeRD Ausland ohne BT-23');
+hat(xml, 'BusinessProcessSpecifiedDocumentContextParameter', 'ZUGFeRD Ausland mit BT-23');
 
 // Skonto mit Frist in Tagen (MEG: „14 Tage 3% Skonto, 30 Tage Netto“), mit Datum wie bisher
 const skonto = notiz => (ctx.buildXML(Object.assign({}, basis, { notiz }), 'xrechnung').match(/#SKONTO#[^#]*#[^#]*#/) || [''])[0];

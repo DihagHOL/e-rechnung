@@ -353,10 +353,12 @@ function extractInvoiceDataFromItems(allItems) {
   }
 
   // Rechnungsmail des Kunden (BT-49), wenn das ERP sie druckt
-  // („Rechnungsempfänger: rechnung@kunde.de", ALF seit Oktober 2026)
+  // („Rechnungsempfänger: rechnung@kunde.de", ALF seit Oktober 2026; „Rechnungs-Mail :“, SHB)
   if (!result.kaeufermail) {
-    const rm = fullText.match(/Rechnungs-?empf(?:ä|ae)nger(?:-?(?:E-?Mail|Mail))?\s*:\s*([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/i);
-    if (rm) result.kaeufermail = rm[1];
+    const rm = fullText.match(/Rechnungs-?(?:empf(?:ä|ae)nger(?:-?(?:E-?Mail|Mail))?|(?:E-?)?Mail(?:-?Adresse)?)\s*:\s*([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/i);
+    // Eine Adresse mit der Domain des Rechnungsstellers ist dessen eigene Rechnungsadresse, nicht die des Kunden
+    const domain = s => String(s || '').toLowerCase().split('@')[1] || '';
+    if (rm && !(domain(result.verkaeuferemail) && domain(rm[1]) === domain(result.verkaeuferemail))) result.kaeufermail = rm[1];
   }
 
   // Steuerkategorie für 0%-Positionen erkennen (UNTDID 5305: K/AE/G)
@@ -661,11 +663,13 @@ function extractMetadataGermanSHB(fullText) {
   const kdM = fullText.match(/(?:Kunden-Nr\.?|Cust[.,]?\s*ID-No[.,]?)\s*[:;]\s*([A-Z0-9-]+)/i);
   if (kdM) r.kundennummer = kdM[1];
 
-  // Ansprechpartner (BR-DE-5 bis 7): „Uns. Zeichen“ mit Telefon und E-Mail aus dem Kopf.
-  // Ohne Zeichen gelten Vertrieb, Zentrale und sales@ aus der Registry.
-  const zeichenM = fullText.match(/Uns\.\s*Zeichen\s*:\s*([^\n]+)/i);
-  if (zeichenM) {
-    const k = { verkaeufkontakt: zeichenM[1].trim() };
+  // Ansprechpartner (BR-DE-5 bis 7): „Ihr Ansprechpartner“ (nur der Name, ohne Frau/Herr, Denis
+  // 07.12.2026), sonst „Uns. Zeichen“, jeweils mit Telefon und E-Mail aus dem Kopf.
+  // Ohne beides gelten Vertrieb, Zentrale und sales@ aus der Registry.
+  const zeichenM = fullText.match(/Ihr\s*Ansprechpartner\s*:\s*([^\n]+)/i) || fullText.match(/Uns\.\s*Zeichen\s*:\s*([^\n]+)/i);
+  const kontaktName = zeichenM ? zeichenM[1].trim().replace(/^(?:Frau|Herrn?|Fr\.|Hr\.)\s+/i, '').trim() : '';
+  if (kontaktName) {
+    const k = { verkaeufkontakt: kontaktName };
     const telM = fullText.match(/(?:^|\s)Telefon\s*:\s*(\+?\d[\d \/()-]{4,})/im);
     if (telM) k.verkaeuftel = telM[1].trim();
     const mailM = fullText.match(/(?:^|\s)E-Mail\s*:\s*([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/im);
