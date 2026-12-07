@@ -28,7 +28,7 @@ SHB druckt zwei Konten. Im Fuß steht DE07 8207 0000 0338 6695 00, die Zahlungsa
 
 XRechnung verlangt Ansprechpartner, Telefon und E-Mail (BR-DE-5 bis 7). Steht „Ihr Ansprechpartner“ im Kopf, ist der Name der Ansprechpartner, ohne „Frau“ oder „Herr“ (seit 07.12.2026). Sonst gilt „Uns. Zeichen“. In beiden Fällen gehen Telefon und E-Mail aus dem Kopf vor die Stammdaten. Fehlt beides, gilt „Vertrieb“ mit Zentrale und sales@shb-guss.de. „Ihr Zeichen“ ist die Kundin oder der Kunde und zählt nicht.
 
-„Rechnungs-Mail : …“ im Kopf ist die Rechnungsmail des Kunden (BT-49). Eine Adresse mit der Domain des Rechnungsstellers wird dafür nicht genommen. Ist für den Kunden schon eine Rechnungsadresse gemerkt, gilt die gemerkte, weil die Rechnungsmail an sie geht. Die Adresse vom Beleg nennt dann der Hinweis unter dem Feld (siehe Ausgangsrechnungen-ZAI.md, Rechnungsadresse des Kunden).
+„Rechnungs-Mail : …“ im Kopf ist die Rechnungsmail des Kunden (BT-49). Eine Adresse mit der Domain des Rechnungsstellers wird dafür nicht genommen.
 
 ## Öffentliche Auftraggeber
 

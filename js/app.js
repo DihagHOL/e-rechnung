@@ -527,31 +527,27 @@ async function _kundenMailsLaden() {
 async function _kundenMailVorschlagen(data) {
   const el = document.getElementById('kaeufer-email');
   const hinweis = document.getElementById('kaeufer-email-hinweis');
-  if (typeof kundenMailWahl !== 'function') return;
+  if (typeof kundenMailFinden !== 'function') return;
+  // Auch wenn die Adresse aus dem PDF kommt: Export und Mail gleichen sie mit dem Register ab
   const k = await _kundenMailsLaden();
   if (!el || v('leitwegid')) return;
-  // Zuerst die gemerkte Adresse, an die die Rechnungsmail geht, erst ohne sie die vom Beleg.
-  // Mail und E-Rechnung (BT-49) nehmen beide das Feld, nennen also dieselbe Adresse.
-  const w = kundenMailWahl(k.eintraege, {
+  const e = kundenMailFinden(k.eintraege, {
     gesellschaft: v('gesellschaft') || data.gesellschaft, kundennummer: data.kundennummer,
     kaeufervat: data.kaeufervat, kaeufer: data.kaeufer,
-  }, el.value);
-  if (w.quelle !== 'gemerkt') {
-    if (hinweis) hinweis.textContent = w.quelle === 'beleg'
-      ? 'Adresse vom Beleg. Für diesen Kunden ist noch keine Rechnungsadresse gemerkt, die App merkt sie sich beim Export.'
-      : 'Für diesen Kunden ist noch keine Rechnungsadresse gemerkt. Bitte das Rechnungspostfach des Kunden eintragen, die App merkt es sich beim Export.';
+  });
+  // Kopie (Cc) des Kunden: nur zur gemerkten Adresse, nie zu einer anderen aus dem PDF
+  const feldCc = document.getElementById('kaeufer-email-cc');
+  const gleicheAdresse = e && kundenMailListe(el.value).join(';').toLowerCase() === kundenMailListe(e.mail).join(';').toLowerCase();
+  if (feldCc && e && e.cc && !feldCc.value.trim() && (!el.value.trim() || gleicheAdresse)) feldCc.value = e.cc;
+  if (el.value.trim()) return;
+  if (!e) {
+    if (hinweis) hinweis.textContent = 'Für diesen Kunden ist noch keine Rechnungsadresse gemerkt. Bitte das Rechnungspostfach des Kunden eintragen, die App merkt es sich beim Export.';
     return;
   }
-  el.value = w.mail;
+  el.value = e.mail;
   el.classList.add('autofilled');
   el.addEventListener('input', () => el.classList.remove('autofilled'), { once: true });
-  // Kopie (Cc) des Kunden gehört zur gemerkten Adresse
-  const feldCc = document.getElementById('kaeufer-email-cc');
-  if (feldCc && w.cc && !feldCc.value.trim()) feldCc.value = w.cc;
-  const wer = w.eintrag.name || w.eintrag.kundennummer || 'diesen Kunden';
-  if (hinweis) hinweis.textContent = w.beleg
-    ? `Gemerkte Rechnungsadresse für ${wer}, an sie geht die Rechnungsmail. Auf dem Beleg steht ${w.beleg}.`
-    : `Gemerkte Rechnungsadresse für ${wer}. Bitte prüfen.`;
+  if (hinweis) hinweis.textContent = `Gemerkte Rechnungsadresse für ${e.name || e.kundennummer || 'diesen Kunden'}. Bitte prüfen.`;
 }
 
 async function _kundenMailMerken(data) {
@@ -1195,7 +1191,7 @@ function _ausgangRueckfragen(data) {
   // Gegen die gemerkten Adressen: Eine Adresse aus dem ERP kann zu einem anderen Kunden gehören
   const ab = _kundenMails && typeof kundenMailAbweichung === 'function' ? kundenMailAbweichung(_kundenMails.eintraege, data) : null;
   if (ab && !window.confirm(ab.art === 'gemerkt'
-    ? `Für ${data.kaeufer} ist ${ab.eintrag.mail} als Rechnungsadresse gemerkt, eingetragen ist ${data.kaeufermail}. Die Rechnungsmail geht dann an ${data.kaeufermail}, und diese Adresse steht in der E-Rechnung. Trotzdem verwenden?`
+    ? `Für ${data.kaeufer} ist ${ab.eintrag.mail} als Rechnungsadresse gemerkt, auf dieser Rechnung steht ${data.kaeufermail}. Trotzdem ${data.kaeufermail} verwenden?`
     : `${data.kaeufermail} ist als Rechnungsadresse von ${ab.eintrag.name} gemerkt, diese Rechnung geht an ${data.kaeufer}. Trotzdem verwenden?`)) return zurueck();
   return true;
 }
