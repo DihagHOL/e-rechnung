@@ -59,6 +59,19 @@ gleich(r.hinweis, 'Nur Warnungen, die Rechnung ist gültig: [BR-DE-21] Kennung (
 r = parseMustangReport(must(''), {});
 gleich([r.konform, r.hinweis], ['gruen', ''], 'Mustang grün ohne Hinweis');
 
+// 6b) Mustang im Profil EN 16931 (ZUGFeRD ins Ausland): BR-DE-21 und Geschäftsprozess sind kein Mangel (07.12.2026)
+const mustP = (profil, w) => `<validation><xml><info><profile>${profil}</profile></info><summary status="valid"/><messages>${w}</messages></xml></validation>`;
+const BP = '<notice type="27">Business process MUST be provided. [ID PEPPOL-EN16931-R001] from /xslt/XR_30/XRechnung-CII-validation.xslt)</notice>';
+const DE21 = '<notice type="27">[BR-DE-21] Das Element "Specification identifier" (BT-24) soll ... [ID BR-DE-21] from /xslt/XR_30/XRechnung-CII-validation.xslt)</notice>';
+r = parseMustangReport(mustP('urn:cen.eu:en16931:2017', BP + DE21), {});
+gleich([r.konform, r.warningCount, r.meldungen, r.hinweis, r.formaleHinweise.length], ['gruen', 0, [], '', 2], 'EN 16931: nur BR-DE-21 und Geschäftsprozess -> grün, als formale Hinweise');
+r = parseMustangReport(mustP('urn:cen.eu:en16931:2017', DE21 + '<notice>[BR-DE-17] Rechnungsart 386 [ID BR-DE-17] from /xslt/x.xslt)</notice>'), {});
+gleich([r.konform, r.meldungen.map(x => x.text)], ['gelb', ['[BR-DE-17] Rechnungsart 386']], 'EN 16931: andere Warnung bleibt gelb');
+r = parseMustangReport(mustP('urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0', DE21), {});
+gleich(r.konform, 'gelb', 'Profil XRechnung: BR-DE-21 bleibt Warnung');
+r = parseMustangReport(mustP('urn:cen.eu:en16931:2017', '<error>[BR-CO-25] Fälligkeit [ID X] from /xslt/x.xslt)</error>' + DE21), {});
+gleich([r.konform, r.formaleHinweise.length], ['rot', 1], 'EN 16931: Fehler bleibt rot');
+
 // 7) Hinweistext
 gleich(hinweisWarnungen([]), 'Nur Warnungen, die Rechnung ist gültig.', 'ohne Text');
 wahr(hinweisWarnungen(['x'.repeat(300)]).length < 220, 'lange Warnung gekürzt');

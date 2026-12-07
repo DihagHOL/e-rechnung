@@ -71,12 +71,24 @@ function parseMustangReport(report, opts = {}) {
 
   const errTexts = [];
   const warnTexts = [];
+  const formalTexts = [];
   let m;
   // <error …>Text</error> — nur der Meldungstext; das criterion-XPath-Attribut ignorieren.
   const errRe = /<error\b[^>]*>([\s\S]*?)<\/error>/gi;
   while ((m = errRe.exec(xmlSec))) { const t = clean(m[1]); if (t) errTexts.push(t); }
+  // Profil laut Bericht. Mustang prüft deutsche Rechnungen auch gegen die Regeln der XRechnung.
+  // Im Profil EN 16931 (ZUGFeRD/Factur-X für Kunden im Ausland) sind BR-DE-21 (Kennung nicht die
+  // der XRechnung) und PEPPOL-EN16931-R001 (Geschäftsprozess) deshalb kein Mangel der Rechnung und
+  // zählen nicht als Warnung (Denis, 07.12.2026). Ohne Profilangabe bleibt es bei der Warnung.
+  const profil = decode((xmlSec.match(/<profile\b[^>]*>([\s\S]*?)<\/profile>/i) || ['', ''])[1]);
+  const ohneXRechnung = !!profil && !/xrechnung/i.test(profil);
+  const FORMAL = /\bBR-DE-21\b|PEPPOL-EN16931-R001\b/i;
   const warnRe = /<(?:notice|warning)\b[^>]*>([\s\S]*?)<\/(?:notice|warning)>/gi;
-  while ((m = warnRe.exec(xmlSec))) { const t = clean(m[1]); if (t) warnTexts.push(t); }
+  while ((m = warnRe.exec(xmlSec))) {
+    const t = clean(m[1]);
+    if (!t) continue;
+    if (ohneXRechnung && FORMAL.test(decode(m[1]))) formalTexts.push(t); else warnTexts.push(t);
+  }
 
   const errorCount = errTexts.length;      // echte Anzahl (Mustang listet je Position)
   const warningCount = warnTexts.length;
@@ -118,6 +130,8 @@ function parseMustangReport(report, opts = {}) {
     warningCount,
     meldungen,
     meldungenText: meldungen.map(x => (x.level === 'error' ? 'Fehler' : 'Warnung') + ': ' + x.text).join(' | '),
+    // BR-DE-21 und Geschäftsprozess im Profil EN 16931: kein Mangel, wie beim KoSIT-Pfad nur zur Info
+    formaleHinweise: uniq(formalTexts).slice(0, 20),
     hinweis,
     pdfaMangel,               // PDF/A-3-Huelle fehlerhaft (separat; kein Konformitaets-K.o.)
     zurueckweisung,           // {grund,text} bei hartem Stopp (MINIMUM/BASIC-WL), sonst null

@@ -453,7 +453,7 @@ Der Konverter legt eine Ausgangsrechnung mit `Konformitaet = Ungeprueft` und `Ve
 
 Bis 12/2026 gab es den Flow nur für SHB. Die Flows der anderen Werke sind Kopien davon, die Vorlage steht als Sicherung lokal. Die Tabelle im Monitoring zeigt das gespeicherte Ergebnis: grün, gelb, rot, und „ungeprüft“ für Rechnungen, die der Flow noch nicht gesehen hat. Bis 12/2026 setzte die Seite alles außer rot auf grün.
 
-Gelb ist bei ZUGFeRD häufig und bedeutet formale Hinweise des Prüfdienstes (BR-DE-21: Kennung ist nicht XRechnung, PEPPOL-EN16931-R001: kein Geschäftsprozess). Die Rechnung ist dann gültig. Rot ist ein echter Fehler, zum Beispiel BR-CO-25 (weder Fälligkeit noch Zahlungsbedingung).
+Gelb war bei ZUGFeRD häufig und kam von zwei formalen Hinweisen des Prüfdienstes (BR-DE-21: Kennung ist nicht XRechnung, PEPPOL-EN16931-R001: kein Geschäftsprozess). Seit 07.12.2026 zählen beide im Profil EN 16931 nicht mehr als Warnung. Eine solche Rechnung ist grün, der Bericht zeigt sie als Hinweis. Im Profil XRechnung und ohne Profilangabe bleiben sie Warnungen. Bereits geprüfte Rechnungen behalten ihr Ergebnis. Rot ist ein echter Fehler, zum Beispiel BR-CO-25 (weder Fälligkeit noch Zahlungsbedingung).
 
 ---
 

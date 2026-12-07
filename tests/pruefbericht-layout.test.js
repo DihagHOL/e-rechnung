@@ -57,6 +57,8 @@ gleich(roh.befunde, [
 gleich(P.pbRohbericht('<validation datetime="x"><pdf>ValidationResult [isCompliant=false]<summary status="invalid"/></pdf><xml></xml></validation>').befunde,
   [{ level: 'pdfa', text: 'Die PDF-Datei entspricht nicht PDF/A-3.' }], 'Mustang: PDF/A ungültig ohne lesbare Regel');
 gleich(P.pbRohbericht('<irgendwas/>'), { werkzeug: '', zeit: '', befunde: [] }, 'unbekannter Bericht');
+const imProfil = mustang.replace('<xml><messages>', '<xml><info><profile>urn:cen.eu:en16931:2017</profile></info><messages>');
+gleich(P.pbRohbericht(imProfil).befunde.map(b => b.level), ['error', 'pdfa', 'formal'], 'Mustang im Profil EN 16931: Geschäftsprozess nur Hinweis');
 
 // 3) HTML: alles maskiert, CSP nur für die Anzeige
 const inhalt = P.pbInhalt(new DOMParser().parseFromString('<rsm:I xmlns:rsm="u"><ID schemeID="0088">A&lt;1</ID><L><N>x</N></L></rsm:I>', 'text/xml').documentElement);

@@ -86,8 +86,9 @@ die Fälle `hol_innenumsatz_O` und `hol_abschlag_19_mwh` in `validation/generate
 Seit 02.11.2026 trägt ein ZUGFeRD für Kunden im Inland das ZUGFeRD-Profil XRECHNUNG (Anhang
 `xrechnung.xml`, XMP `ConformanceLevel` XRECHNUNG). KoSIT und unser Eingang bewerten es damit grün.
 Für Kunden im Ausland bleibt es beim Profil EN 16931 (`factur-x.xml`), weil Factur-X-Leser dort das
-deutsche Profil nicht kennen müssen. KoSIT meldet dazu zwei Hinweise (Business process, BR-DE-21),
-die Rechnung ist trotzdem gültig. `js/zugferd.js` liest das Profil aus dem XML, PDF und XML passen
+deutsche Profil nicht kennen müssen. KoSIT meldet dazu BR-DE-21, die Rechnung ist trotzdem gültig.
+Den Geschäftsprozess (BT-23) schreibt der Konverter seit 07.12.2026 immer, und unser Prüfdienst
+zählt BR-DE-21 im Profil EN 16931 nur als Hinweis (grün). `js/zugferd.js` liest das Profil aus dem XML, PDF und XML passen
 also immer zusammen. Geprüft mit `zahlung_lastschrift_59` und `zahlung_verrechnung_97`.
 
 ## Werke
