@@ -43,12 +43,16 @@ Dann einen neuen Schlüssel anlegen und die Einstellung ersetzen.
 > an, hilft Weiterleiten statt Umleiten. Lieferantenmails sind aus.
 >
 > Dazu die Archiv-Logik von HOL: je E-Rechnung eine Archiv-Mail, ohne E-Rechnung eine je Mail,
-> Betreff „[ARCHIV] Rechnung …“. Sie geht über die Outlook-Verbindung des Flows an zwei Empfänger:
-> zurück an das Rechnungspostfach von EIS und an das freigegebene Postfach. Dort löst sie den Flow
-> erneut aus, und er verschiebt sie wie bei HOL nach `Posteingang/ArchiviertUndGeprueft`. Bei EIS
-> verschiebt eine Regel sie in deren Ordner, und zwar vor der Umleitung und mit „keine weiteren
-> Regeln“, sonst käme eine zweite Kopie zurück. Scheitert ein Anhang oder die Archiv-Mail, endet der
-> Lauf als Fehler. Der Weg über EWS unten bleibt für Postfächer, die die Function erreicht.
+> Betreff „[ARCHIV] Rechnung …“. Sie geht aus dem freigegebenen Postfach selbst (Senden als, seit
+> 07.12.2026) an zwei Empfänger: zurück an das Rechnungspostfach von EIS und an das freigegebene
+> Postfach. Dort löst sie den Flow erneut aus, und er verschiebt sie wie bei HOL nach
+> `Posteingang/ArchiviertUndGeprueft`. Bei EIS verschiebt eine Regel sie in deren Ordner, und zwar
+> vor der Umleitung und mit „keine weiteren Regeln“. Zusätzlich nimmt die Umleitungsregel Mails mit
+> dem freigegebenen Postfach als Absender aus. Bis 07.12. gingen die Archiv-Mails über das Konto der
+> Outlook-Verbindung raus. Ab 04.12. wurden sie bei EIS wieder umgeleitet und fehlten dort, die 118
+> Mails vom 04. bis 07.12. wurden am 07.12. aus dem freigegebenen Postfach neu gesendet. Scheitert
+> ein Anhang oder die Archiv-Mail, endet der Lauf als Fehler. Der Weg über EWS unten bleibt für
+> Postfächer, die die Function erreicht.
 
 Liegt das Postfach auf einem Exchange-Server im eigenen Haus (EIS, Gienanth), liest die Function
 es über Exchange Web Services (`src/ews.js`) mit dem Konto des Postfachs. Angemeldet wird mit
