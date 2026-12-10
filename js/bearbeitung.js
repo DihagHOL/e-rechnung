@@ -60,11 +60,11 @@ const BH_STATUS = ['Offen', 'In Genehmigung', 'Vorkasse&BE-Obligo', 'Vorkasse er
 const BH_GENEHMIGT = ['Ja', 'Nein', 'Abgelehnt', 'In Prüfung', 'Keine Rechnung', 'Vertrag', 'bezahlt', 'Verkauf', 'XML'];
 
 // SCH, SHB und WGC arbeiten mit der Statusliste der alten Eingangsrechnungsliste. In allen
-// anderen Werken markieren die Kolleginnen und Kollegen Mahnungen und Informationen (keine
-// Rechnung). Ohne Bearbeiten im Monitoring geht das über den Knopf „Status“, mit Bearbeiten im
+// anderen Werken markieren die Kolleginnen und Kollegen Mahnungen, Zahlungsavise und
+// Informationen (keine Rechnung, Zahlungsavis seit 10.12.2026). Ohne Bearbeiten im Monitoring geht das über den Knopf „Status“, mit Bearbeiten im
 // Dialog. Gespeichert wird beides in Bearbeitungsstatus (seit 23.11.2026).
 const BH_STATUS_KLASSISCH = ['SCH', 'SHB', 'WGC'];
-const BH_MARKIERUNG = ['Mahnung', 'Information'];
+const BH_MARKIERUNG = ['Mahnung', 'Zahlungsavis', 'Information'];
 // Weitere Statuswerte einzelner Werke. SCH: „KZ Fibu“ der alten Liste (gebucht, gesperrt)
 const BH_STATUS_ZUSATZ = { SCH: ['Gebucht', 'Gesperrt'] };
 
@@ -87,14 +87,14 @@ function bhMarkierenAn(werk) {
   return !!w && !BH_STATUS_KLASSISCH.includes(w);
 }
 
-/** Statuswerte im Bearbeiten-Dialog: die alte Liste, außerhalb von SCH, SHB und WGC mit „Information“. */
+/** Statuswerte im Bearbeiten-Dialog: die alte Liste, außerhalb von SCH, SHB und WGC mit „Zahlungsavis“ und „Information“. */
 function bhStatusWerte(werk) {
   if (!bhMarkierenAn(werk)) return BH_STATUS.concat(BH_STATUS_ZUSATZ[String(werk || '').toUpperCase()] || []);
   const i = BH_STATUS.indexOf('Mahnung');
-  return BH_STATUS.slice(0, i + 1).concat('Information', BH_STATUS.slice(i + 1));
+  return BH_STATUS.slice(0, i + 1).concat('Zahlungsavis', 'Information', BH_STATUS.slice(i + 1));
 }
 
-/** Mahnung oder Information aus dem Bearbeitungsstatus, sonst ''. */
+/** Mahnung, Zahlungsavis oder Information aus dem Bearbeitungsstatus, sonst ''. */
 function bhMarkierung(bstatus) {
   return BH_MARKIERUNG.includes(bstatus) ? bstatus : '';
 }
@@ -318,7 +318,7 @@ function bhWarnungen(r) {
   const punkt = (text, vorher) => w.push({ text, vorher });
   if (r.dublette) punkt('Dublette: ' + (r.dubletteInfo || 'gleiche Rechnungsnummer beim selben Lieferanten') + '. Nicht doppelt buchen.', true);
   if (r.mahnung) punkt('Mahnung oder Zahlungserinnerung, keine Rechnung. Nicht buchen.', true);
-  if (r.info) punkt('Als Information markiert, keine Rechnung. Nicht buchen.', true);
+  if (r.info) punkt(`Als ${r.avis ? 'Zahlungsavis' : 'Information'} markiert, keine Rechnung. Nicht buchen.`, true);
   if (typeof _monPruefungOffen === 'function' && _monPruefungOffen(r)) {
     punkt('Prüfung nicht gelaufen (Prüfdienst nicht erreichbar). Die IT muss die Prüfung neu anstoßen.', true);
   }
@@ -470,12 +470,12 @@ function _bhUebernehmen(r, felder) {
   }
 }
 
-/* ── Status in Werken ohne Bearbeiten: Mahnung oder Information ───────── */
+/* ── Status in Werken ohne Bearbeiten: Mahnung, Zahlungsavis, Information ── */
 
 /**
  * Kleiner Dialog für Werke ohne Bearbeiten im Monitoring (bhMarkierenAn, heute DSO, EIS, EWA,
- * HOL, LEG, ZAI): Die Datei ist keine Rechnung, sondern eine Mahnung oder eine Information
- * (Zahlungsavis, Limitbestätigung, Preisinfo). Geschrieben wird Bearbeitungsstatus an der
+ * HOL, LEG, ZAI): Die Datei ist keine Rechnung, sondern eine Mahnung, ein Zahlungsavis oder
+ * eine Information (Limitbestätigung, Preisinfo). Geschrieben wird Bearbeitungsstatus an der
  * Datei der Rechnung (r.markQuelle, wie bhZiel).
  */
 function bhMarkierenOeffnen(r, onGespeichert) {
@@ -487,7 +487,8 @@ function bhMarkierenOeffnen(r, onGespeichert) {
   const wahl = [
     ['', 'Kein Status', r.mahnungAuto ? 'Der Name sieht nach Mahnung aus, sie bleibt deshalb als Mahnung markiert.' : 'Normale Rechnung.'],
     ['Mahnung', 'Mahnung', 'Mahnung oder Zahlungserinnerung zu einer Rechnung.'],
-    ['Information', 'Information', 'Zahlungsavis, Limitbestätigung, Preis- oder Lieferinfo.'],
+    ['Zahlungsavis', 'Zahlungsavis', 'Zahlungsavis oder Zahlungsankündigung, keine Rechnung.'],
+    ['Information', 'Information', 'Limitbestätigung, Preis- oder Lieferinfo.'],
   ];
   dlg.innerHTML = `
     <form method="dialog" class="ug-form">
@@ -497,7 +498,7 @@ function bhMarkierenOeffnen(r, onGespeichert) {
       </div>
       <p class="ug-regel">${_esc([partner, betrag, r.werk, typeof _monDate === 'function' ? _monDate(r.datum) : ''].filter(Boolean).join(' · '))}</p>
       ${wahl.map(([wert, text, tipp]) => `<label class="bh-check"><input type="radio" name="bh-mark" value="${_esc(wert)}"${wert === jetzt ? ' checked' : ''}> <strong>${_esc(text)}</strong> <small>${_esc(tipp)}</small></label>`).join('')}
-      <p class="ug-hinweis">Mahnungen und Informationen sind keine Rechnung: keine 800k-Einschätzung, keine Dublette, und sie zählen bei „Eingang nicht geprüft“ nicht mehr mit.</p>
+      <p class="ug-hinweis">Mahnungen, Zahlungsavise und Informationen sind keine Rechnung: keine 800k-Einschätzung, keine Dublette, und sie zählen bei „Eingang nicht geprüft“ nicht mehr mit.</p>
       <p class="ug-meldung" id="bh-meldung" role="status"></p>
       <div class="ug-aktionen">
         <button type="button" class="ug-sek" data-bh-zu>Abbrechen</button>

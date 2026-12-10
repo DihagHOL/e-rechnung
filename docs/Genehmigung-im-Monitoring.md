@@ -17,7 +17,7 @@ Code: `js/bearbeitung.js`, Spalten: `scripts/provision-rechnungsmonitoring.ps1` 
 | Kontierung | Kontierung | mehrzeilig |
 | Bestellnummer | Bestellnummer | bei E-Rechnungen aus der XML vorbelegt |
 | Genehmigt | Genehmigt | Werte wie bisher: Ja, Nein, Abgelehnt, In Prüfung, Keine Rechnung, Vertrag, bezahlt, Verkauf, XML |
-| Status | Bearbeitungsstatus | Offen, In Genehmigung, Vorkasse&BE-Obligo, Vorkasse erfaßt, Keine RG, Gebucht (m. Prüfg rechn & Stammd), Mahnung, In Klärung, KOPIE |
+| Status | Bearbeitungsstatus | Offen, In Genehmigung, Vorkasse&BE-Obligo, Vorkasse erfaßt, Keine RG, Gebucht (m. Prüfg rechn & Stammd), Mahnung, In Klärung, KOPIE; außer in SCH, SHB und WGC zusätzlich Zahlungsavis und Information |
 | Genehmigung an: | Genehmigung an | Mailadresse(n) |
 | Genehmigt von | Genehmigt von, Genehmigt am | schreibt der Flow |
 | Genehmiger-Kommentare | Genehmigungskommentar | schreibt der Flow |
@@ -287,6 +287,13 @@ dafür vorne in der Zeile der Knopf **„Status“** mit „Kein Status“, „M
 Gesetzt zeigt der Knopf den Wert („Information ✎“). In Werken mit „Bearbeiten“ (MEG) steht
 „Information“ in der Statusliste des Dialogs hinter „Mahnung“. SCH, SHB und WGC behalten die
 Liste der alten Eingangsrechnungsliste, dort ändert sich nichts.
+
+**Zahlungsavis (seit 10.12.2026).** Zahlungsavise haben einen eigenen Status „Zahlungsavis“
+zwischen „Mahnung“ und „Information“, im Knopf „Status“ und in der Statusliste des Dialogs, in
+denselben Werken wie „Information“. Ein Zahlungsavis zählt wie eine Information: keine Rechnung,
+geht vor dem Namen, gilt als erledigt. Die Spalte „Buchung“ und die Details zeigen „Zahlungsavis“,
+die Kachel heißt „Informationen und Avise (keine Rechnung)“. Die Spalte `Bearbeitungsstatus`
+erlaubt in allen ERAR-Bibliotheken eigene Werte, deshalb musste an SharePoint nichts geändert werden.
 
 Gespeichert wird in `Bearbeitungsstatus` an der Datei der Rechnung (wie `bhZiel`). Eine von Hand
 markierte Mahnung oder Information gilt wie eine am Namen erkannte Mahnung als keine Rechnung.

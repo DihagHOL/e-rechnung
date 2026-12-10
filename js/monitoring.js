@@ -705,13 +705,15 @@ function _monIstMahnung(...texte) {
 }
 
 /**
- * Markierung von Hand anwenden: „Mahnung“ macht die Zeile zur Mahnung, „Information“ zur
- * Information (auch wenn der Name nach Mahnung aussah), ohne Markierung gilt die Erkennung am Namen.
+ * Markierung von Hand anwenden: „Mahnung“ macht die Zeile zur Mahnung, „Information“ und
+ * „Zahlungsavis“ zur Information (auch wenn der Name nach Mahnung aussah, r.avis für die Anzeige),
+ * ohne Markierung gilt die Erkennung am Namen.
  */
 function _monMarkierungAnwenden(r) {
   const m = r.markierung || '';
-  r.mahnung = m === 'Mahnung' || (m !== 'Information' && !!r.mahnungAuto);
-  r.info = m === 'Information';
+  r.avis = m === 'Zahlungsavis';
+  r.info = m === 'Information' || r.avis;
+  r.mahnung = m === 'Mahnung' || (!r.info && !!r.mahnungAuto);
 }
 
 /** Keine Rechnung (Mahnung oder Information): kein Buchen, keine Einschätzung, keine Dublette. */
@@ -1290,7 +1292,7 @@ function _monRenderKpis(rows) {
     { id: 'flag:zurueck',    label: 'Zurückweisung offen',   val: zurueck,    cls: zurueck ? 'bad' : '' },
     { id: 'flag:umsatz',     label: '800k-Einschätzung offen', val: umsatz,   cls: umsatz ? 'warn' : '' },
     ...(_monRecords.some(r => r.mahnung) ? [{ id: 'flag:mahnung', label: 'Mahnungen (keine Rechnung)', val: mahnungen, cls: '' }] : []),
-    ...(_monRecords.some(r => r.info) ? [{ id: 'flag:info', label: 'Informationen (keine Rechnung)', val: infos, cls: '' }] : []),
+    ...(_monRecords.some(r => r.info) ? [{ id: 'flag:info', label: 'Informationen und Avise (keine Rechnung)', val: infos, cls: '' }] : []),
     ...(_monRecords.some(r => r.bh) ? [{ id: 'flag:genehmigung', label: 'In Genehmigung', val: genehmigung, cls: genehmigung ? 'warn' : '' }] : []),
     ...klassKeys.map(k => ({ id: 'k:' + k, label: k, val: klassCounts[k], cls: 'klass' })),
   ];
@@ -1772,10 +1774,10 @@ function _monZelle(id, r, idx) {
     }
     case 'buchung': {
       if (_monKeineRechnung(r)) {
-        const tipp = (r.info ? 'Information, keine Rechnung.' : 'Mahnung oder Zahlungserinnerung, keine Rechnung.')
+        const tipp = (r.info ? (r.avis ? 'Zahlungsavis' : 'Information') + ', keine Rechnung.' : 'Mahnung oder Zahlungserinnerung, keine Rechnung.')
           + ' Nicht buchen, keine 800k-Einschätzung.' + (r.markierung ? ' Von Hand markiert.' : ' Am Namen erkannt.');
         return `<td>${r.buchung ? `<span class="pill pill-status">${_esc(r.buchung)}</span>` : ''}`
-          + `<div><span class="bh-pill ${r.info ? 'bh-neutral' : 'bh-wartet'}" title="${_esc(tipp)}">${r.info ? 'Information' : 'Mahnung'}</span></div></td>`;
+          + `<div><span class="bh-pill ${r.info ? 'bh-neutral' : 'bh-wartet'}" title="${_esc(tipp)}">${r.info ? (r.avis ? 'Zahlungsavis' : 'Information') : 'Mahnung'}</span></div></td>`;
       }
       // Buchungssteuerung + Prüfschritt-Flags (UStAE/GoBD) + 800k-Einschätzung
       const flags = [];
@@ -1960,7 +1962,7 @@ function _monDetail(r, idx) {
   return `<div class="mon-det">`
     + block('Rechnung', [['Nummer', t(r.nummer) + (r.nummerAusDatei && r.nummer ? ' (aus dem Dateinamen)' : '')], ['Datum', t(_monDate(r.datum))],
         ['Erstellt am', t(_monZeit(r.erstellt))], ['Fällig am', t(_monDate(r.faelligkeit))],
-        ['Werk', t(r.werk)], ['Richtung', t(r.richtung)], ['Typ', t(_monKlass(r))], ['Rechnungsart', r.info ? 'Information (keine Rechnung)' : r.mahnung ? 'Mahnung (keine Rechnung)' : t(_monRechnungsart(r.art))],
+        ['Werk', t(r.werk)], ['Richtung', t(r.richtung)], ['Typ', t(_monKlass(r))], ['Rechnungsart', r.info ? (r.avis ? 'Zahlungsavis' : 'Information') + ' (keine Rechnung)' : r.mahnung ? 'Mahnung (keine Rechnung)' : t(_monRechnungsart(r.art))],
         ['In derselben Mail', r.mailRechnungen ? t('Rechnung ' + r.mailRechnungen.join(', ')) : ''],
         ['Rechnungsdaten', t(datenText)]])
     + block(r.richtung === 'Eingang' ? 'Lieferant' : 'Kunde', [
@@ -2581,12 +2583,12 @@ function _monDatenKnopf(r, idx) {
     : `<button type="button" class="bh-btn" data-rd="${idx}" title="Aus der PDF gelesene Rechnungsdaten prüfen und korrigieren">Daten prüfen</button>`;
 }
 
-/** Knopf „Status“ (Mahnung, Information) in Werken ohne „Bearbeiten“, außer SCH, SHB und WGC. */
+/** Knopf „Status“ (Mahnung, Zahlungsavis, Information) in Werken ohne „Bearbeiten“, außer SCH, SHB und WGC. */
 function _monMarkKnopf(r, idx) {
   if (!r || !r.markQuelle || typeof bhMarkierenOeffnen !== 'function') return '';
   return r.markierung
     ? `<button type="button" class="bh-btn" data-mark="${idx}" title="${_esc(`Von Hand als ${r.markierung} markiert. Klicken zum Ändern.`)}">${_esc(r.markierung)} ✎</button>`
-    : `<button type="button" class="bh-btn" data-mark="${idx}" title="Als Mahnung oder Information markieren (keine Rechnung)">Status</button>`;
+    : `<button type="button" class="bh-btn" data-mark="${idx}" title="Als Mahnung, Zahlungsavis oder Information markieren (keine Rechnung)">Status</button>`;
 }
 
 /** Woher der Name stammt und ob er bestätigt ist, als Zusatz in Klammern ('' bei XML ohne Siegel). */

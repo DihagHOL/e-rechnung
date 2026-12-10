@@ -296,6 +296,16 @@ gleich([paar[0].dublette, paar[1].dublette], [false, false], 'Rechnung und Mahnu
   const [meg] = M._monGroup([im('MEG')('Avis_16.pdf', { Format: 'PDF', Title: '16', Bearbeitungsstatus: 'Information' })]);
   gleich([meg.markierung, meg.info, !!meg.bh, M._monMarkKnopf(meg, 1)], ['Information', true, true, ''], 'MEG: Information aus dem Bearbeiten-Dialog');
 
+  // Zahlungsavis (seit 10.12.2026): keine Rechnung wie Information, eigene Anzeige
+  const [avis] = M._monGroup([im('MEG')('Erinnerung_17.pdf', { Format: 'PDF', Title: '17', Bearbeitungsstatus: 'Zahlungsavis' })]);
+  gleich([avis.markierung, avis.avis, avis.info, avis.mahnung, M._monKeineRechnung(avis), M._monMatchFlag(avis, 'info')],
+    ['Zahlungsavis', true, true, false, true, true], 'MEG: Zahlungsavis ist keine Rechnung und geht vor dem Namen');
+  gleich([M._monZelle('buchung', avis, 1).includes('>Zahlungsavis<'), M._monPasstRichtung(avis, 'Eingang geprüft')], [true, true], 'Zahlungsavis in „Buchung“, zählt als erledigt');
+  const [avisDso] = M._monGroup([dso('Avis_18.pdf', { Format: 'PDF', Title: '18', Bearbeitungsstatus: 'Zahlungsavis' })]);
+  gleich(/data-mark="2"[^>]*>Zahlungsavis ✎</.test(M._monMarkKnopf(avisDso, 2)), true, 'DSO: Knopf zeigt Zahlungsavis');
+  const [avisWgc] = M._monGroup([im('WGC')('Avis_19.pdf', { Format: 'PDF', Title: '19', Bearbeitungsstatus: 'Zahlungsavis' })]);
+  gleich([avisWgc.markierung, avisWgc.info], ['', false], 'WGC: alte Liste, keine Markierung');
+
   // Von Hand markiert bleibt eine eigene Zeile, auch neben einer Rechnung in derselben Mail
   const vg2 = M._monGroup([
     dso('RE-900_DE811979246.pdf', { Format: 'PDF', Title: 'RE-900', OriginalPdfName: 'Rechnung RE-900.pdf', Bruttobetrag: 50, MailVorgang: 'L9' }),

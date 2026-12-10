@@ -145,9 +145,11 @@ gleich(['DSO', 'eis', 'EWA', 'HOL', 'LEG', 'ZAI', 'MEG', 'SCH', 'SHB', 'WGC', ''
   [true, true, true, true, true, true, true, false, false, false, false], 'welche Werke');
 gleich(B.bhStatusWerte('WGC'), B.BH_STATUS, 'WGC: alte Liste');
 const megWerte = B.bhStatusWerte('MEG');
-gleich([megWerte.length, megWerte[megWerte.indexOf('Mahnung') + 1]], [B.BH_STATUS.length + 1, 'Information'], 'MEG: Information hinter Mahnung');
+gleich([megWerte.length, ...megWerte.slice(megWerte.indexOf('Mahnung') + 1, megWerte.indexOf('Mahnung') + 3)], [B.BH_STATUS.length + 2, 'Zahlungsavis', 'Information'], 'MEG: Zahlungsavis und Information hinter Mahnung');
 gleich(B.BH_STATUS.includes('Information'), false, 'alte Liste selbst unverändert');
-gleich(['Mahnung', 'Information', 'Keine RG', '', null].map(B.bhMarkierung), ['Mahnung', 'Information', '', '', ''], 'Markierung aus dem Status');
+gleich(['Mahnung', 'Zahlungsavis', 'Information', 'Keine RG', '', null].map(B.bhMarkierung), ['Mahnung', 'Zahlungsavis', 'Information', '', '', ''], 'Markierung aus dem Status');
+gleich(B.BH_STATUS.includes('Zahlungsavis'), false, 'Zahlungsavis nicht in der alten Liste (SCH, SHB, WGC)');
 gleich(B.bhWarnungen({ richtung: 'Eingang', info: true }).map(x => x.text), ['Als Information markiert, keine Rechnung. Nicht buchen.'], 'Warnung im Dialog');
+gleich(B.bhWarnungen({ richtung: 'Eingang', info: true, avis: true }).map(x => x.text), ['Als Zahlungsavis markiert, keine Rechnung. Nicht buchen.'], 'Warnung Zahlungsavis');
 
 console.log(`bearbeitung: ${n} Prüfungen grün`);
