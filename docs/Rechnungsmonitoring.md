@@ -455,6 +455,12 @@ Bis 12/2026 gab es den Flow nur für SHB. Die Flows der anderen Werke sind Kopie
 
 Gelb war bei ZUGFeRD häufig und kam von zwei formalen Hinweisen des Prüfdienstes (BR-DE-21: Kennung ist nicht XRechnung, PEPPOL-EN16931-R001: kein Geschäftsprozess). Seit 07.12.2026 zählen beide im Profil EN 16931 nicht mehr als Warnung. Eine solche Rechnung ist grün, der Bericht zeigt sie als Hinweis. Im Profil XRechnung und ohne Profilangabe bleiben sie Warnungen. Bereits geprüfte Rechnungen behalten ihr Ergebnis. Rot ist ein echter Fehler, zum Beispiel BR-CO-25 (weder Fälligkeit noch Zahlungsbedingung).
 
+### MEG: Rechnungen aus OPTI (RGU)
+
+MEG erstellt ZUGFeRD-Rechnungen in OPTI (RGU), und OPTI verschickt sie selbst an den Kunden. Eine Kopie der Mail kommt im AR-Postfach von MEG an. An steht dort der Kunde. Der Flow **„A-R-Rechnung_MEG (nur Ablage)“** holt sie dort ab, prüft sie über `/api/intake?werk=MEG` und legt Original, XML, lesbare PDF und Prüfbericht in `AR_MEG` ab (Richtung Ausgang). Er verschickt nichts und verschiebt keine Mail. In `ERPQuelle` steht „Versendet über OPTI (RGU) an <Empfänger> am <Datum Uhrzeit>“, das Monitoring zeigt es unter Kunde als „Versand“ (seit 10.12.2026).
+
+Damit der Prüfdienst MEG als Aussteller erkennt, sucht `api/src/werk.js` nach „Meuselwitz Guss“ und der USt-IdNr. von MEG, nicht nach der Stadt allein. Hinweise zur Vier-Augen-Prüfung bei steuerfreien Umsätzen gibt der Prüfdienst nur im Eingang.
+
 ---
 
 ## Voraussetzungen

@@ -342,8 +342,9 @@ app.http('intake', {
       // (§4 Nr. 1-7) -> ZWINGEND manuelle Pruefung (Vier-Augen), keine Automatik-
       // buchung (Vorsteuerrisiko, GoBD-Kontrollverfahren). Standard-Inlandsumsatz
       // (S = 19/7 %) und "ohne USt-Ausweis" (Z) bleiben in der Automatik.
+      // Nur im Eingang: Bei eigenen Ausgangsrechnungen gibt es keinen Vorsteuerabzug zu sichern.
       const kat = String(res.daten.steuerkategorie || '').toUpperCase();
-      if (['AE', 'K', 'G', 'E', 'O'].includes(kat)) {
+      if (res.richtung === 'Eingang' && ['AE', 'K', 'G', 'E', 'O'].includes(kat)) {
         res.manuellePruefung = true;
         if (res.buchung !== 'zurueckgewiesen') res.buchung = 'manuell';
         res.manuellePruefungGrund = {

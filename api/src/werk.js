@@ -26,7 +26,8 @@ const WERK_MUSTER = [
   { werk: 'LEG', woerter: [] },   // TODO
   { werk: 'EWA', woerter: [] },   // TODO
   { werk: 'HOL', woerter: ['dihag holding'] },   // DIHAG Holding GmbH
-  { werk: 'MEG', woerter: [] },   // TODO
+  // Meuselwitz Guss: Firmenname und USt-IdNr., nicht die Stadt allein (Kunden und Lieferanten aus Meuselwitz)
+  { werk: 'MEG', woerter: ['meuselwitz guss', 'de150528912'] },
   { werk: 'SCH', woerter: [] },   // TODO
 ];
 

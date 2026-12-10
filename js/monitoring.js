@@ -42,7 +42,9 @@ function _monFelderAuswahl(lib) {
   if (_monOhneAuswahl.has(lib.id)) return 'fields';
   const bh = lib.richtung !== 'Ausgang' && typeof BH_FELDER === 'object'
     ? Object.values(BH_FELDER).concat(typeof bhZusatz === 'function' ? Object.values(bhZusatz(lib.werk)) : []) : [];
-  return `fields($select=${Array.from(new Set(MON_FELDER.concat(bh))).join(',')})`;
+  // Versandweg der Ausgangsrechnung (ERPQuelle, z. B. „Versendet über OPTI (RGU) an …“), nur in AR_<Werk>
+  const aus = lib.richtung === 'Ausgang' ? ['ERPQuelle'] : [];
+  return `fields($select=${Array.from(new Set(MON_FELDER.concat(bh, aus))).join(',')})`;
 }
 
 let _monRecords = [];
@@ -641,6 +643,8 @@ function _monMap(it, f, lib) {
     datumAusRechnung: !!f.Rechnungsdatum,
     // Absender der Rechnungsmail (Eingangs-Flow) = Empfänger einer Kreditor-Mail
     absenderMail: (f.AbsenderMail || '').toString().trim(),
+    // Versand der Ausgangsrechnung, vom Flow (AR_MEG: „Versendet über OPTI (RGU) an … am …“)
+    versand: (f.ERPQuelle || '').toString().trim(),
     // Name des Anhangs, bevor der Flow die Datei nach Rechnungsnummer umbenannt hat
     originalName: (f.OriginalPdfName || '').toString().trim(),
     // Kennung der Eingangsmail (Flow-Lauf): alle Anhänge einer Mail tragen dieselbe
@@ -785,7 +789,7 @@ function _monGroup(recs) {
     primary.manuellePruefung = arr.some(r => r.manuellePruefung);
     primary.rueckfrage       = arr.some(r => r.rueckfrage);
     primary.konvertiert      = arr.some(r => r.konvertiert);
-    for (const k of ['buchung', 'manuellePruefungGrund', 'kreditorAktion', 'ustid', 'absenderMail', 'mailVorgang', 'originalName']) {
+    for (const k of ['buchung', 'manuellePruefungGrund', 'kreditorAktion', 'ustid', 'absenderMail', 'versand', 'mailVorgang', 'originalName']) {
       if (!primary[k]) { const s = arr.find(r => r[k]); if (s) primary[k] = s[k]; }
     }
     // Ausgangsrechnungen: Das gespeicherte Prüfergebnis bleibt, wie es ist. Bis 12/2026 wurde
@@ -1961,7 +1965,8 @@ function _monDetail(r, idx) {
         ['Rechnungsdaten', t(datenText)]])
     + block(r.richtung === 'Eingang' ? 'Lieferant' : 'Kunde', [
         ['Name', p.name ? t(p.name) + t(_monPartnerQuelle(r, p)) : ''],
-        ['Rechnungsmail von', t(r.absenderMail)], ['USt-IdNr.', t(r.ustid)]])
+        ['Rechnungsmail von', t(r.absenderMail)], ['USt-IdNr.', t(r.ustid)],
+        ['Versand', r.richtung === 'Ausgang' ? t(r.versand) : '']])
     + block('Beträge', [['Netto', t(_monGeld(r.netto, r))], ['Brutto', t(_monGeld(r.brutto, r))], ['Bestellnummer', t((b && b.bestellnr) || r.bestellnr)]])
     + block('Prüfung', [['Ergebnis', t(r.konform) + (r.richtung === 'Ausgang' && /^ungepr/i.test(r.konform || '') ? ' (' + MON_AUSGANG_UNGEPRUEFT + ')' : '')], ['Hinweis', t(_monHinweis(r))], ['Status', t(r.status)],
         ['Buchung', t(r.buchung) + (r.buchungAlt ? ` (gespeichert: ${t(r.buchungAlt)})` : '')], ['Prüfschritte', t(flags.join('\n'))],
