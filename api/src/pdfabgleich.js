@@ -100,15 +100,19 @@ async function pdfXmlAbgleich(pdfBuf, daten) {
     || _gleicheZiffern(flat, nr);
   if (!nummerOk) abw.push(`Rechnungsnummer „${nr}" steht nicht im Sichtbild`);
 
+  // Mit bereits gezahlten Beträgen (Schlussrechnung) sind mwst und brutto die Restbeträge.
+  // Zeigt das Bild stattdessen die Gesamtbeträge (gesamtMwst, gesamtBrutto), passt das auch.
+  const gesamt = v => Number(daten.gezahlt) > 0 && Number(v) > 0 && near(Number(v));
+
   // Steuerbetrag (MATERIELL): muss im Bild stehen (Rundung toleriert).
   const vat = Number(daten.mwst != null ? daten.mwst : daten.vatTotal);
-  if (Number.isFinite(vat) && vat > 0 && !near(vat)) {
+  if (Number.isFinite(vat) && vat > 0 && !near(vat) && !gesamt(daten.gesamtMwst)) {
     abw.push(`Steuerbetrag ${eur(vat)} steht nicht im Sichtbild`);
   }
 
   // Bruttobetrag (MATERIELL, sofern nicht nur Rundung): muss im Bild stehen.
   const gross = Number(daten.brutto != null ? daten.brutto : daten.grossTotal);
-  if (Number.isFinite(gross) && gross > 0 && !near(gross)) {
+  if (Number.isFinite(gross) && gross > 0 && !near(gross) && !gesamt(daten.gesamtBrutto)) {
     abw.push(`Bruttobetrag ${eur(gross)} steht nicht im Sichtbild`);
   }
 

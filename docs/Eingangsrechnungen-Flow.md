@@ -72,7 +72,7 @@ fehlt es, wird das Werk aus dem Empfänger abgeleitet). Antwort = JSON:
 | `profilFallback` | gesetzt, wenn gegen **EN16931** statt XRechnung geprüft (Factur-X/ZUGFeRD BASIC/EXTENDED) |
 | `bericht` | **vollständiger KoSIT-Prüfbericht** (String) → archivieren |
 | `pdfa` | veraPDF-Ergebnis der PDF/A-Hülle (nur bei PDF-Eingang) |
-| `daten` | `nummer, datum, faelligkeit, steller, stellerVat, empfaenger, netto, mwst, brutto, waehrung, leitwegid, bestellnummer, lieferscheinnummer, …` |
+| `daten` | `nummer, datum, faelligkeit, steller, stellerVat, empfaenger, netto, mwst, brutto, waehrung, leitwegid, bestellnummer, lieferscheinnummer, …`. Nennt die XML bereits gezahlte Beträge (BT-113, etwa eine Schlussrechnung nach Abschlägen), sind `netto`, `mwst` und `brutto` seit 10.12.2026 die Restbeträge: `brutto` ist der fällige Betrag (BT-115), die Steuer anteilig. Die Gesamtbeträge stehen in `gesamtNetto`, `gesamtMwst`, `gesamtBrutto`, dazu `gezahlt` und ein Hinweis („Abschläge abgezogen: …“). Der Abgleich mit dem Sichtbild akzeptiert Rest- oder Gesamtbeträge (`api/src/restbetrag.js`). |
 | `dateibasis` | **dublettensicherer Dateiname‑Baustein** `<Nummer>_<StellerVat>` (bereinigt). Als Dateiname verwenden → gleiche Nummer verschiedener Lieferanten kollidiert nicht; existiert die Datei schon = echte Dublette. |
 | `xml` | extrahierte (ZUGFeRD) bzw. empfangene E-Rechnungs-XML; `null` bei `pdf-ohne-xml` |
 | `lesbarPdfBase64` | das aus der XML gerenderte, lesbare PDF/A (base64). Immer bei `xrechnung-xml`. Bei ZUGFeRD mit Formatmangel als Ersatz-PDF (`konvertiertesPdf: true`), bei ZUGFeRD mit Warnungen (gelb) als Ansicht der bindenden XML für die Prüfung unter Vorbehalt (`konvertiertesPdf: false`). Sonst `null`, das Original-PDF ist dann die lesbare Fassung. |

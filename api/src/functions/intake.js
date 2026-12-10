@@ -65,6 +65,7 @@ const { detectWerkFromBuyer, detectWerkFromSeller, istInterneAdresse } = require
 const { normalizeBody } = require('../httpbody');
 const { pdfXmlAbgleich } = require('../pdfabgleich');
 const { kopfdatenAusPdf } = require('../kopfdaten');
+const { restbetraege, hinweisRestbetrag } = require('../restbetrag');
 const { feldGrenzen } = require('../feldlaenge');
 const { kreditorMail } = require('../kreditormail');
 
@@ -301,6 +302,9 @@ app.http('intake', {
     try {
       const d = parseInvoiceData(xml);
       res.daten = mapDaten(d);
+      // Bereits gezahlte Beträge (Schlussrechnung nach Abschlägen): Spalten zeigen den Rest
+      const rest = restbetraege(d);
+      if (rest) res.hinweis = [res.hinweis, hinweisRestbetrag(d, rest)].filter(Boolean).join(' | ');
       // Kollisions-/dublettensicherer Dateiname-Baustein: <Nummer>_<StellerVat>.
       // Zwei Lieferanten koennen dieselbe Rechnungsnummer vergeben -> erst mit der
       // Aussteller-USt-IdNr. (BT-31) wird der Schluessel eindeutig. Existiert die
@@ -419,6 +423,9 @@ function _leereDaten() {
 /** Geparste Rechnungsdaten -> flaches Feld-Set fuer die SharePoint-Spalten. */
 function mapDaten(d) {
   d = d || {};
+  // Mit bereits gezahlten Beträgen (BT-113) sind Netto, MwSt und Brutto die Restbeträge,
+  // Brutto = fälliger Betrag (BT-115), wie im Sichtbild und bei der Zahlung (api/src/restbetrag.js).
+  const rest = restbetraege(d);
   return {
     nummer:             d.rechnungsnummer   || '',
     datum:              d.rechnungsdatum    || '',
@@ -437,9 +444,14 @@ function mapDaten(d) {
     lieferscheinnummer: d.lieferscheinnummer|| '',
     zahlungsreferenz:   d.zahlungsreferenz  || '',
     iban:               String(d.iban || '').replace(/\s+/g, '').toUpperCase(),   // BT-84, für den Abgleich mit dem Sichtbild
-    netto:              Number(d.netTotal   || 0),
-    mwst:               Number(d.vatTotal   || 0),
-    brutto:             Number(d.grossTotal || 0),
+    netto:              rest ? rest.netto  : Number(d.netTotal   || 0),
+    mwst:               rest ? rest.mwst   : Number(d.vatTotal   || 0),
+    brutto:             rest ? rest.brutto : Number(d.grossTotal || 0),
+    // Gesamtbeträge laut XML und bereits gezahlt, für den Abgleich mit dem Sichtbild
+    gesamtNetto:        Number(d.netTotal   || 0),
+    gesamtMwst:         Number(d.vatTotal   || 0),
+    gesamtBrutto:       Number(d.grossTotal || 0),
+    gezahlt:            Number(d.gezahlt    || 0),
     waehrung:           d.waehrung          || 'EUR',
     steuerkategorie:    d.steuerkategorie   || '',   // UNTDID 5305 (S/Z/AE/K/G/E/O) -> Punkt 6
   };

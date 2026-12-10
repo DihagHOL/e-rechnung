@@ -82,5 +82,18 @@ async function pdf(seiten) {
   a = await pdfXmlAbgleich(await pdf([[...kopf, ...fuss, 'IBAN DE02 1203 0000 0000 2020 52']]), voll);
   gleich(a.status, 'ok', 'IBAN im Bild mit falscher Prüfziffer zählt nicht');
 
+  // Schlussrechnung nach Abschlägen (10.12.2026): mwst und brutto sind die Restbeträge
+  const schluss = { nummer: 'S-26-0001', mwst: 10640, brutto: 66640, gezahlt: 204680, gesamtMwst: 43320, gesamtBrutto: 271320 };
+  const abzuege = ['Abzüglich Rechnung A-1 netto -60.000,00 Mwst. -11.400,00 brutto -71.400,00', 'Abzüglich Rechnung A-2 netto -56.000,00 Mwst. -10.640,00 brutto -66.640,00'];
+  a = await pdfXmlAbgleich(await pdf([['Schlussrechnung S-26-0001', ...abzuege, 'Restbetrag netto 56.000,00', 'Mwst. 19,00 % 10.640,00', 'Restbetrag brutto 66.640,00']]), schluss);
+  gleich([a.status, a.materiell], ['ok', false], 'Schlussrechnung: Rest im Bild');
+  a = await pdfXmlAbgleich(await pdf([['Schlussrechnung S-26-0001', 'Gesamt netto 228.000,00', 'Mwst. 19 % 43.320,00', 'Gesamt brutto 271.320,00', 'abzüglich Abschläge -204.680,00', 'Zu zahlen 66.640,00']]), schluss);
+  gleich(a.status, 'ok', 'Schlussrechnung: Gesamt im Bild, Rest nur als Zahlbetrag');
+  a = await pdfXmlAbgleich(await pdf([['Schlussrechnung S-26-0001', 'Mwst. 19 % 9.999,00', 'Zu zahlen 59.999,00']]), schluss);
+  gleich([a.status, a.materiell], ['abweichung', true], 'Schlussrechnung: anderer Betrag bleibt Abweichung');
+  a = await pdfXmlAbgleich(await pdf([['Rechnung 4711081', 'Mehrwertsteuer 19 % 43.320,00 EUR', 'Gesamtbetrag 271.320,00 EUR']]),
+    { nummer: '4711081', mwst: 2.84, brutto: 17.79, gesamtMwst: 43320, gesamtBrutto: 271320, gezahlt: 0 });
+  gleich(a.status, 'abweichung', 'ohne gezahlte Beträge zählen Gesamtbeträge nicht als Ersatz');
+
   console.log(`pdfabgleich: ${n} Prüfungen grün`);
 })().catch(e => { console.error(e); process.exit(1); });
