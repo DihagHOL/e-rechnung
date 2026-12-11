@@ -94,9 +94,19 @@ function ugVat(v, name) {
   return s;
 }
 
-/** Schlüssel einer Rechnung, bleibt beim Einsortieren Rechnungseingang -> ERAR_<Werk> gleich. */
+/**
+ * Schlüssel einer Rechnung im Register: Richtung, Werk und Dateiname („e|sch|rechnung“).
+ * Das Werk gehört seit 11.12.2026 dazu. Vorher teilten sich gleich benannte Dateien verschiedener
+ * Werke („Rechnung.pdf“) Prüfung, Lieferant und Daten. Bestand umgestellt mit einem lokalen Skript.
+ */
 function ugRechnungKey(r) {
-  return ((r.richtung || '').slice(0, 1) + '|' + (r.baseKey || r.file || r.nummer || '')).toLowerCase();
+  return [(r.richtung || '').slice(0, 1), r.werk || '', r.baseKey || r.file || r.nummer || ''].join('|').toLowerCase();
+}
+
+/** Mailaufträge vor dem 11.12.2026 tragen den Schlüssel ohne Werk („e|datei“). Das Werk steht in der Spalte daneben. */
+function ugMailKey(key, werk) {
+  const k = String(key || '').toLowerCase();
+  return k.split('|').length === 2 && werk ? k.replace('|', '|' + String(werk).toLowerCase() + '|') : k;
 }
 
 /** Phase nach Rechnungsjahr: 'uebergang' (bis 2026), 'grenze' (2027), 'pflicht' (ab 2028). */
@@ -779,7 +789,8 @@ async function ugMailsLaden(siteId, token, listen) {
       for (const it of seite.value || []) {
         const f = it.fields || {};
         if (!f.RechnungKey) continue;
-        (_ug.mails[f.RechnungKey] = _ug.mails[f.RechnungKey] || []).push({
+        const k = ugMailKey(f.RechnungKey, f.Werk);
+        (_ug.mails[k] = _ug.mails[k] || []).push({
           betreff: f.Title || '', an: f.An || '', art: f.Art || '', status: f.Status || '',
           gesendetAm: f.GesendetAm || '', fehler: f.Fehlermeldung || '', von: f.AngefordertVon || '',
           am: f.Created || it.createdDateTime || '',
@@ -1553,7 +1564,7 @@ async function _ugAbschliessen(modus) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { UG, UG_MAIL_ART, ugVat, ugVersandAktiv, ugKannSenden, _ugMailStand, ugKey, ugRechnungKey, ugPhase, ugSonstige, ugKleinbetrag, ugKleinVermutet, ugSummenStimmig, ugOffeneLieferanten,
+  module.exports = { UG, UG_MAIL_ART, ugVat, ugVersandAktiv, ugKannSenden, _ugMailStand, ugKey, ugRechnungKey, ugMailKey, ugPhase, ugSonstige, ugKleinbetrag, ugKleinVermutet, ugSummenStimmig, ugOffeneLieferanten,
     ugSammelSetzen, ugSammelKlein, ugBraucht, ugDialogMoeglich, ugZelle, ugFolge, ugVorlage,
     ugMailOk, ugMailHtml, ugInformiert, ugSpeichern, ugBestaetigen, ugLieferantFuer, ugLieferantMerken, ugLieferantName,
     ugMitXml, ugFuer, ugLaden, ugKleinBestaetigt, ugAusland, ugGeprueft, ugRechnungSetzen, ugAuslandSetzen, ugNummerSpeichern,

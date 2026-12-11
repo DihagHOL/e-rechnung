@@ -315,7 +315,12 @@ Rechnungen ohne erkannten Lieferanten nennt der Dialog nur als Zahl, sie bleiben
 | `vermutung`, `am`, `vonName`, `verlauf` | 800k-Einschätzung, falls es eine gibt |
 | `ausland` | Lieferant ohne Sitz in Deutschland: `land`, `landName`, `gruende`, wer und wann |
 
-`rechnungen` ordnet einzelne Rechnungen (Dateischlüssel) einem Lieferanten zu und hält je
+`rechnungen` ordnet einzelne Rechnungen einem Lieferanten zu. Der Schlüssel besteht aus
+Richtung, Werk und Dateiname ohne Endung, kleingeschrieben (`e|sch|rechnung`). Bis 11.12.2026
+fehlte das Werk: Gleich benannte Dateien verschiedener Werke („Rechnung.pdf“) teilten sich
+Prüfung und Zuordnung, so stand eine Prüfung aus EIS an einer SCH-Rechnung. Der Bestand wurde
+einmal umgestellt. Mailaufträge in `KreditorMails` mit altem Schlüssel rechnet die App beim
+Laden über die Spalte `Werk` um. Das Register hält je
 Rechnung `informiert`, `klein` (bestätigter Kleinbetrag mit Betrag) und `geprueft` (Spalte
 „Geprüft“) fest, jeweils mit wer und wann. Gemerkt wird
 bei der 800k-Einschätzung und unter „Bearbeiten“, das Siegel gibt es nur mit „Bestätigen“

@@ -47,7 +47,12 @@ ok(ug.ugFolge('bis', 'pflicht').vorlage === 'pflicht', '2028 immer Pflicht');
 // Schluessel
 ok(ug.ugKey('  Müller GmbH & Co. KG ') === 'müller gmbh co kg', 'Name normalisiert');
 ok(ug.ugKey('MÜLLER GmbH & Co.KG') === 'müller gmbh co kg', 'gleiche Firma, gleicher Schluessel');
-ok(ug.ugRechnungKey({ richtung: 'Eingang', baseKey: 'Scan_123' }) === 'e|scan_123', 'Rechnungsschluessel ohne Werk');
+ok(ug.ugRechnungKey({ richtung: 'Eingang', werk: 'SCH', baseKey: 'Scan_123' }) === 'e|sch|scan_123', 'Rechnungsschluessel mit Werk');
+ok(ug.ugRechnungKey({ richtung: 'Eingang', werk: 'EIS', baseKey: 'Rechnung' }) !== ug.ugRechnungKey({ richtung: 'Eingang', werk: 'SCH', baseKey: 'Rechnung' }),
+  'gleicher Dateiname in zwei Werken: zwei Schluessel');
+ok(ug.ugMailKey('e|Rechnung', 'EIS') === 'e|eis|rechnung', 'alter Mailauftrag ohne Werk: Werk aus der Spalte');
+ok(ug.ugMailKey('e|eis|rechnung', 'EIS') === 'e|eis|rechnung', 'neuer Mailauftrag bleibt');
+ok(ug.ugMailKey('e|rechnung', '') === 'e|rechnung', 'ohne Werk bleibt der Schluessel');
 
 // Vorlagen
 for (const art of ['ueber-ruecksendung', 'bis-akzeptanz', 'ueber-ankuendigen', 'bis-hinweis', 'pflicht']) {
@@ -120,8 +125,8 @@ for (const art of ['ueber-ruecksendung', 'bis-akzeptanz', 'ueber-ankuendigen', '
     'muster werkzeuge gmbh': { name: 'Muster Werkzeuge GmbH', vat: 'DE123456789', aliase: ['Muster Werkzeug GmbH Frankfurt'] },
     'beispiel ag': { name: 'Beispiel AG', vat: '', vermutung: 'ueber' },
   };
-  d.rechnungen = { 'e|scan_9': { lieferant: 'beispiel ag' } };
-  const r = (extra) => Object.assign({ richtung: 'Eingang', baseKey: 'x' + Math.random(), steller: '', ustid: '' }, extra);
+  d.rechnungen = { 'e|wgc|scan_9': { lieferant: 'beispiel ag' } };
+  const r = (extra) => Object.assign({ richtung: 'Eingang', werk: 'WGC', baseKey: 'x' + Math.random(), steller: '', ustid: '' }, extra);
   ok(ug.ugLieferantFuer(r({ baseKey: 'Scan_9', ustid: 'DE123456789' })).treffer === 'rechnung', 'an der Rechnung bestätigt geht vor');
   ok(ug.ugLieferantFuer(r({ ustid: 'DE123456789' })).key === 'muster werkzeuge gmbh', 'über die USt-IdNr.');
   ok(ug.ugLieferantFuer(r({ steller: 'Muster Werkzeug GmbH, Frankfurt' })).treffer === 'alias', 'Schreibweise aus dem PDF gemerkt');
