@@ -15,6 +15,28 @@ const _PDF = {
   colLight:   [0.90, 0.91, 0.93],
 };
 
+/**
+ * Spalten der Positionstabelle zwischen links und rechts (pt). Ohne Bedarf gelten die
+ * gewohnten Breiten. Die Zahlenspalten wachsen mit dem breitesten Inhalt (bedarf: gemessene
+ * Breiten in pt), z. B. für siebenstellige Beträge. Die Beschreibung gibt den Platz ab.
+ */
+function _pdfSpalten(links, rechts, bedarf = {}) {
+  const LUFT = 6;   // Abstand zur Nachbarspalte, wenn eine Spalte wächst
+  const breite = (k, min) => Math.max(min, bedarf[k] ? Math.ceil(bedarf[k] + LUFT) : 0);
+  const gesamtW = breite('gesamt', rechts - links - 444);
+  const gesamt  = { x: rechts - gesamtW, w: gesamtW, right: true };
+  const mwstW   = breite('mwst', 36);
+  const mwst    = { x: gesamt.x - 4 - mwstW, w: mwstW, right: true };
+  const preisW  = breite('preis', 62);
+  const preis   = { x: mwst.x - 4 - preisW, w: preisW, right: true };
+  const einheit = { x: preis.x - 44, w: 42 };
+  const mengeW  = breite('menge', 46);
+  const menge   = { x: einheit.x - 4 - mengeW, w: mengeW, right: true };
+  const nr      = { x: links, w: 32 };
+  const besch   = { x: links + 36, w: menge.x - 4 - (links + 36) };
+  return { nr, besch, menge, einheit, preis, mwst, gesamt };
+}
+
 /* BT-3 (UNTDID 1001) → Überschrift + Klartext-Bezeichnung */
 const _RA_TITLE = {
   '381': 'GUTSCHRIFT', '389': 'GUTSCHRIFT', '384': 'RECHNUNGSKORREKTUR',
@@ -252,15 +274,23 @@ async function buildInvoicePdf(data) {
 
   /* ── Positionstabelle ── */
   // Spalten: # | Beschreibung | Menge | Einheit | Einzelpreis | MwSt % | Gesamt
-  const cols = {
-    nr:     { x: M,       w: 32 },
-    besch:  { x: M + 36,  w: 204 },
-    menge:  { x: M + 244, w: 46, right: true },
-    einheit:{ x: M + 294, w: 42 },
-    preis:  { x: M + 338, w: 62, right: true },
-    mwst:   { x: M + 404, w: 36, right: true },
-    gesamt: { x: M + 444, w: W - 2 * M - 444, right: true },
-  };
+  // Zu- und Abschläge der Position: Der Positionswert der XML (BT-131) enthält sie schon.
+  // Damit Menge mal Preis aufgeht, steht in der Zeile der Warenwert, darunter jeder Posten.
+  const posZuAb = p => (p.zuAbschlaege || []).filter(z => z.betrag);
+  const posGesamt = p => (p.gesamt || (p.menge * p.einzelpreis / (p.preisbasis || 1)))
+    - posZuAb(p).reduce((s, z) => s + (z.zuschlag ? z.betrag : -z.betrag), 0);
+  const preisBasisText = p => `je ${p.preisbasis.toLocaleString('de-DE')} ${p.preisbasisEinheit || p.einheit || ''}`.trim();
+  const breit = (s, size = 9) => font.widthOfTextAtSize(enc(s), size);
+  const bedarf = { gesamt: 0, preis: 0, mwst: 0, menge: 0 };
+  for (const p of data.positionen || []) {
+    bedarf.gesamt = Math.max(bedarf.gesamt, breit(fmtEur(posGesamt(p))),
+      ...posZuAb(p).map(z => breit(fmtEur(z.zuschlag ? z.betrag : -z.betrag), 8)));
+    bedarf.preis = Math.max(bedarf.preis, breit(fmtPreis(p.einzelpreis)),
+      p.preisbasis && p.preisbasis !== 1 ? breit(preisBasisText(p), 7.5) : 0);
+    bedarf.mwst = Math.max(bedarf.mwst, breit((p.mwst ?? 0) + ' %'));
+    bedarf.menge = Math.max(bedarf.menge, breit(String(p.menge ?? '')));
+  }
+  const cols = _pdfSpalten(M, W - M, bedarf);
 
   const tableHeader = () => {
     page.drawRectangle({ x: M - 4, y: y - 4, width: W - 2 * M + 8, height: 16, color: light });
@@ -288,18 +318,15 @@ async function buildInvoicePdf(data) {
       tableHeader();
     }
 
-    // Zu- und Abschläge der Position: Der Positionswert der XML (BT-131) enthält sie schon.
-    // Damit Menge mal Preis aufgeht, steht in der Zeile der Warenwert, darunter jeder Posten.
-    const zuAb = (p.zuAbschlaege || []).filter(z => z.betrag);
-    const gesamt = (p.gesamt || (p.menge * p.einzelpreis / (p.preisbasis || 1))) - zuAb.reduce((s, z) => s + (z.zuschlag ? z.betrag : -z.betrag), 0);
+    const zuAb = posZuAb(p);
+    const gesamt = posGesamt(p);
     text(String(p.posnr || (i + 1)), cols.nr.x, y, { size: 9, color: gray });
     beschLines.forEach((l, li) => text(l, cols.besch.x, y - li * 11, { size: 9 }));
     textRight(String(p.menge ?? ''), cols.menge.x + cols.menge.w, y, { size: 9 });
     text(p.einheit || '', cols.einheit.x, y, { size: 9 });
     textRight(fmtPreis(p.einzelpreis), cols.preis.x + cols.preis.w, y, { size: 9 });
     if (jeBasis) {
-      textRight(`je ${p.preisbasis.toLocaleString('de-DE')} ${p.preisbasisEinheit || p.einheit || ''}`.trim(),
-        cols.preis.x + cols.preis.w, y - 10, { size: 7.5, color: gray });
+      textRight(preisBasisText(p), cols.preis.x + cols.preis.w, y - 10, { size: 7.5, color: gray });
     }
     textRight((p.mwst ?? 0) + ' %', cols.mwst.x + cols.mwst.w, y, { size: 9 });
     textRight(fmtEur(gesamt), cols.gesamt.x + cols.gesamt.w, y, { size: 9 });
