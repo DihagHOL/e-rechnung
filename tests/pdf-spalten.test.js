@@ -1,6 +1,6 @@
 // node tests/pdf-spalten.test.js
 // Positionstabelle im lesbaren PDF (js/xml2pdf.js): Die Zahlenspalten wachsen mit dem Betrag,
-// damit „19 %“ und ein sechs- oder siebenstelliger Gesamtbetrag nicht ineinanderlaufen.
+// damit „19 %“ und ein sechs- oder siebenstelliger Gesamtbetrag nicht ineinanderlaufen. Menge deutsch formatiert.
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -66,5 +66,8 @@ ${zeile('2', 'Vergütung für Garantieleistung Jahr 2026', '61728.3945', '20.00'
     ok(zeileItems.every((i, k) => !k || zeileItems[k - 1].r <= i.x + 0.5), betrag + ': nichts in der Zeile überlappt');
     ok(b.r <= 595.28 - 50 + 0.5, betrag + ': im Rand');
   }
+  // Menge deutsch formatiert
+  ok(items.some(i => /^14\.250( |$)/.test(i.s)) && items.some(i => /^61\.728,3945( |$)/.test(i.s)), 'Menge mit Tausenderpunkt und Komma');
+  ok(!items.some(i => i.s.includes('61728.3945')), 'Menge nicht mehr mit Punkt als Komma');
   console.log(`pdf-spalten: ${n} Prüfungen grün`);
 })().catch(e => { console.error(e); process.exit(1); });

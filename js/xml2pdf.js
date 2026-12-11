@@ -164,6 +164,9 @@ async function buildInvoicePdf(data) {
   const waehrung = data.waehrung && data.waehrung !== 'EUR' ? ' ' + data.waehrung : ' €';
   const fmtEur  = n => (n || 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + waehrung;
   const fmtPreis = n => (n || 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 4 }) + waehrung;
+  // Menge deutsch („61.728,3945“), Nachkommastellen nur so viele wie nötig. Was keine Zahl ist, bleibt, wie es kam.
+  const fmtMenge = m => (m === '' || m == null || !isFinite(Number(m))) ? String(m ?? '')
+    : Number(m).toLocaleString('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: 6 });
   const fmtDate = s => s ? s.split('-').reverse().join('.') : '–';
 
   /* ── Seite 1: Kopf ── */
@@ -288,7 +291,7 @@ async function buildInvoicePdf(data) {
     bedarf.preis = Math.max(bedarf.preis, breit(fmtPreis(p.einzelpreis)),
       p.preisbasis && p.preisbasis !== 1 ? breit(preisBasisText(p), 7.5) : 0);
     bedarf.mwst = Math.max(bedarf.mwst, breit((p.mwst ?? 0) + ' %'));
-    bedarf.menge = Math.max(bedarf.menge, breit(String(p.menge ?? '')));
+    bedarf.menge = Math.max(bedarf.menge, breit(fmtMenge(p.menge)));
   }
   const cols = _pdfSpalten(M, W - M, bedarf);
 
@@ -322,7 +325,7 @@ async function buildInvoicePdf(data) {
     const gesamt = posGesamt(p);
     text(String(p.posnr || (i + 1)), cols.nr.x, y, { size: 9, color: gray });
     beschLines.forEach((l, li) => text(l, cols.besch.x, y - li * 11, { size: 9 }));
-    textRight(String(p.menge ?? ''), cols.menge.x + cols.menge.w, y, { size: 9 });
+    textRight(fmtMenge(p.menge), cols.menge.x + cols.menge.w, y, { size: 9 });
     text(p.einheit || '', cols.einheit.x, y, { size: 9 });
     textRight(fmtPreis(p.einzelpreis), cols.preis.x + cols.preis.w, y, { size: 9 });
     if (jeBasis) {
