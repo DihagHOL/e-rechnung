@@ -11,7 +11,7 @@
   <!-- Vorladen: Die Sicherheitsrichtlinie oben schaltet in Chrome das vorausschauende Laden ab.
        Ohne diese Hinweise holt der Browser die Skripte am Seitenende einzeln nacheinander.
        Jede Adresse steht hier aufs Zeichen so wie im Tag weiter unten. -->
-  <link rel="preload" as="style" href="css/style.css?v=27ac86b4de">
+  <link rel="preload" as="style" href="css/style.css?v=5a640c5a7b">
   <link rel="preload" as="script" href="js/vendor/msal-browser.min.js?v=c933092555">
   <link rel="modulepreload" href="js/pdfjs-laden.mjs?v=d5130719d1">
   <link rel="preload" as="script" href="js/vendor/pdf-lib.min.js?v=0f9a5cad07">
@@ -32,11 +32,11 @@
   <link rel="preload" as="script" href="js/vendor/font-helvetica.js?v=c43cc78226">
   <link rel="preload" as="script" href="js/xml2pdf.js?v=333936cc42">
   <link rel="preload" as="script" href="js/kontakt.js?v=5fa55f7471">
-  <link rel="preload" as="script" href="js/app.js?v=548dd5389c">
+  <link rel="preload" as="script" href="js/app.js?v=d8673ea717">
   <link rel="preload" as="script" href="js/vorlagen.js?v=aee796af4b">
   <link rel="preload" as="script" href="js/vat.js?v=e2acbf779c">
   <link rel="preload" as="script" href="js/seite-index.js?v=157f254d40">
-  <link rel="stylesheet" href="css/style.css?v=27ac86b4de">
+  <link rel="stylesheet" href="css/style.css?v=5a640c5a7b">
   <style>
     /* Risikominimierung: gesperrte Stammdaten + Render-Option */
     input.locked { background: var(--gray-100, #f1f5f9); color: var(--gray-500, #64748b); cursor: not-allowed; }
@@ -619,6 +619,7 @@
             <select id="gesellschaft">
               <!-- wird nach Login dynamisch befüllt (access.js) -->
             </select>
+            <span id="gesellschaft-grund" class="gesellschaft-grund"></span>
           </div>
           <label id="opt-render-pdf-wrap">
             <input type="checkbox" id="opt-render-pdf">
@@ -704,7 +705,7 @@
 <script src="js/vendor/font-helvetica.js?v=c43cc78226"></script>
 <script src="js/xml2pdf.js?v=333936cc42"></script>
 <script src="js/kontakt.js?v=5fa55f7471"></script>
-<script src="js/app.js?v=548dd5389c"></script>
+<script src="js/app.js?v=d8673ea717"></script>
 <script src="js/vorlagen.js?v=aee796af4b"></script>
 <script src="js/vat.js?v=e2acbf779c"></script>
 <script src="js/seite-index.js?v=157f254d40"></script>

@@ -80,6 +80,7 @@ function setupGesellschaftSelector() {
     const label = (typeof GESELLSCHAFT_LABELS !== 'undefined' && GESELLSCHAFT_LABELS[g.toLowerCase()]) || g;
     return `<option value="${escHTML(g)}">${escHTML(label)}</option>`;
   }).join('');
+  _gesellschaftFestlegen();
   // Anderes Werk: dessen Stammdaten einsetzen (die Felder sind gesperrt)
   if (!sel.dataset.stammdaten) {
     sel.dataset.stammdaten = '1';
@@ -92,6 +93,40 @@ function setupGesellschaftSelector() {
       }
     });
   }
+}
+
+/** Hat die Auswahl überhaupt Werke (sonst steht dort „Kein Werk zugewiesen“)? */
+function _werkeZugewiesen() {
+  const sel = document.getElementById('gesellschaft');
+  return !!(sel && sel.options.length && sel.options[0].value);
+}
+
+/**
+ * Steht das Werk fest, ist die Gesellschaft gesperrt und zeigt den Grund: aus dem Beleg erkannt,
+ * bei der manuellen Rechnung über die Vorlage gewählt oder als einziges Werk zugewiesen. Wählen
+ * muss man nur, wenn der Beleg kein Werk verrät und mehrere Werke zugewiesen sind.
+ * Gehört der Beleg zu einem Werk, das nicht zugewiesen ist, bleibt die Gesellschaft leer (kein Export).
+ */
+function _gesellschaftFestlegen() {
+  const sel = document.getElementById('gesellschaft');
+  if (!_werkeZugewiesen()) return;
+  const werke = [...sel.options].map(o => o.value);
+  if (sel.selectedIndex < 0) sel.selectedIndex = 0;
+  const beleg = _belegWerk();
+  let grund = '';
+  if (_istManuell()) {
+    // Das Werk wählt man oben bei der Vorlage (vl-werk), die Gesellschaft folgt ihm
+    const vl = (document.getElementById('vl-werk') || {}).value;
+    if (vl && werke.includes(vl)) sel.value = vl;
+    grund = 'aus der Vorlage';
+  }
+  else if (beleg && werke.includes(beleg)) { sel.value = beleg; grund = 'aus dem Beleg erkannt'; }
+  else if (beleg) { sel.selectedIndex = -1; grund = `Beleg von ${beleg}, dir nicht zugewiesen`; }
+  else if (werke.length === 1) grund = 'dir zugewiesen';
+  sel.disabled = !!grund;
+  sel.title = grund ? 'Werk steht fest: ' + grund : 'Werk im Beleg nicht erkannt, bitte wählen';
+  const hinweis = document.getElementById('gesellschaft-grund');
+  if (hinweis) { hinweis.textContent = grund ? '🔒 ' + grund : 'bitte wählen'; }
 }
 
 /* ── Pflichtfeld-Toggles für "mind. eines von zwei" ── */
@@ -190,6 +225,7 @@ async function handleFileUpload(file) {
 async function autoFillFromPDF() {
   if (!pdfDocument) return;
   _extractedSnapshot = null;   // die vorige Rechnung gilt nicht mehr (auch nicht für die Stammdatenprüfung)
+  _gesellschaftFestlegen();    // Sperre der vorigen Rechnung lösen
   showLoading(true, 'Rechnungsdaten werden erkannt...');
   try {
     // 1) Text aus der PDF-Textebene sammeln
@@ -222,12 +258,16 @@ async function autoFillFromPDF() {
     _sourceViaOcr      = viaOcr;
 
     const count = fillFormFromExtracted(data);
+    _gesellschaftFestlegen();
     if (!data.gesellschaft) _stammdatenEinsetzen(v('gesellschaft'));
     await _kontaktNachschlagen(data);
     await _kundenMailVorschlagen(data);
     showLoading(false);
     if (!data.gesellschaft && v('gesellschaft')) {
       showToast(`Werk im Beleg nicht erkannt. Rechnungssteller aus den Stammdaten von ${v('gesellschaft')}, bitte prüfen.`, 'info');
+    }
+    if (data.gesellschaft && !v('gesellschaft') && _werkeZugewiesen()) {
+      showToast(`Der Beleg ist eine Rechnung von ${data.gesellschaft}. Dieses Werk ist dir nicht zugewiesen, deshalb ist kein Export möglich.`, 'error');
     }
     if (data.proforma) {
       showToast('Proformarechnung: Das ist keine Rechnung im Sinne von § 14 UStG, dafür gibt es keine E-Rechnungspflicht. '
@@ -1152,6 +1192,11 @@ async function _vorDemErstellen(data) {
 function _werkZugewiesen() {
   const sel = document.getElementById('gesellschaft');
   if (sel && sel.value) return true;
+  const beleg = _belegWerk();
+  if (beleg && _werkeZugewiesen()) {
+    showToast(`Der Beleg ist eine Rechnung von ${beleg}. Dieses Werk ist dir nicht zugewiesen. Bitte die IT, dich zuzuordnen.`, 'error');
+    return false;
+  }
   if (typeof zugriffLadeFehler === 'function' && zugriffLadeFehler()) showToast(zugriffLadeHinweis(), 'error');
   else showToast('Dir ist kein Werk zugewiesen. Bitte die IT, dich in den Einstellungen einem Werk zuzuordnen.', 'error');
   return false;

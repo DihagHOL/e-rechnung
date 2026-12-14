@@ -957,6 +957,9 @@ body {
 }
 
 .export-gesellschaft select option { background: var(--navy); color: #fff; }
+/* Werk steht fest (aus dem Beleg, der Vorlage oder als einziges Werk): gesperrt, mit Grund daneben */
+.export-gesellschaft select:disabled { cursor: default; opacity: 1; border-style: dashed; }
+.gesellschaft-grund { font-size: 12px; color: rgba(255,255,255,0.8); white-space: nowrap; }
 
 /* ── Toast ── */
 .toast-container {

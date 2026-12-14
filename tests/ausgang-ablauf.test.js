@@ -12,7 +12,8 @@ const vm = require('vm');
 let n = 0;
 const gleich = (ist, soll, m) => { assert.deepStrictEqual(ist, soll, m + ': ' + JSON.stringify(ist)); n++; };
 
-const app = fs.readFileSync(path.join(__dirname, '../js/app.js'), 'utf8');
+// Zeilenenden vereinheitlichen: Unter Windows (core.autocrlf) steht app.js mit CRLF im Arbeitsverzeichnis
+const app = fs.readFileSync(path.join(__dirname, '../js/app.js'), 'utf8').replace(/\r\n/g, '\n');
 const stueck = (von, bis) => {
   const a = app.indexOf(von), b = app.indexOf(bis, a + 1);
   assert.ok(a >= 0 && b > a, 'Abschnitt gefunden: ' + von);
