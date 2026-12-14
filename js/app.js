@@ -106,6 +106,7 @@ function _werkeZugewiesen() {
  * bei der manuellen Rechnung über die Vorlage gewählt oder als einziges Werk zugewiesen. Wählen
  * muss man nur, wenn der Beleg kein Werk verrät und mehrere Werke zugewiesen sind.
  * Gehört der Beleg zu einem Werk, das nicht zugewiesen ist, bleibt die Gesellschaft leer (kein Export).
+ * Admins dürfen ein aus dem Beleg erkanntes Werk ändern, falls die Erkennung danebenliegt.
  */
 function _gesellschaftFestlegen() {
   const sel = document.getElementById('gesellschaft');
@@ -113,20 +114,25 @@ function _gesellschaftFestlegen() {
   const werke = [...sel.options].map(o => o.value);
   if (sel.selectedIndex < 0) sel.selectedIndex = 0;
   const beleg = _belegWerk();
-  let grund = '';
+  let grund = '', aenderbar = false;
   if (_istManuell()) {
     // Das Werk wählt man oben bei der Vorlage (vl-werk), die Gesellschaft folgt ihm
     const vl = (document.getElementById('vl-werk') || {}).value;
     if (vl && werke.includes(vl)) sel.value = vl;
     grund = 'aus der Vorlage';
   }
-  else if (beleg && werke.includes(beleg)) { sel.value = beleg; grund = 'aus dem Beleg erkannt'; }
+  else if (beleg && werke.includes(beleg)) {
+    sel.value = beleg;
+    grund = 'aus dem Beleg erkannt';
+    aenderbar = typeof isCurrentUserAdmin === 'function' && isCurrentUserAdmin();
+  }
   else if (beleg) { sel.selectedIndex = -1; grund = `Beleg von ${beleg}, dir nicht zugewiesen`; }
   else if (werke.length === 1) grund = 'dir zugewiesen';
-  sel.disabled = !!grund;
-  sel.title = grund ? 'Werk steht fest: ' + grund : 'Werk im Beleg nicht erkannt, bitte wählen';
+  sel.disabled = !!grund && !aenderbar;
+  sel.title = aenderbar ? 'Werk aus dem Beleg erkannt. Als Admin änderbar, falls die Erkennung danebenliegt.'
+    : grund ? 'Werk steht fest: ' + grund : 'Werk im Beleg nicht erkannt, bitte wählen';
   const hinweis = document.getElementById('gesellschaft-grund');
-  if (hinweis) { hinweis.textContent = grund ? '🔒 ' + grund : 'bitte wählen'; }
+  if (hinweis) { hinweis.textContent = aenderbar ? grund + ', als Admin änderbar' : grund ? '🔒 ' + grund : 'bitte wählen'; }
 }
 
 /* ── Pflichtfeld-Toggles für "mind. eines von zwei" ── */
