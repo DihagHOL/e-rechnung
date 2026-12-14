@@ -71,6 +71,19 @@ r = parseMustangReport(mustP('urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:
 gleich(r.konform, 'gelb', 'Profil XRechnung: BR-DE-21 bleibt Warnung');
 r = parseMustangReport(mustP('urn:cen.eu:en16931:2017', '<error>[BR-CO-25] Fälligkeit [ID X] from /xslt/x.xslt)</error>' + DE21), {});
 gleich([r.konform, r.formaleHinweise.length], ['rot', 1], 'EN 16931: Fehler bleibt rot');
+// Wie im KoSIT-Pfad: Käuferreferenz (BR-DE-15), elektronische Adresse, Geschäftsprozess sind kein USt-Prüfgrund (14.12.2026)
+const xr = (w, status = 'invalid') => `<validation><xml><info><profile>urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0</profile></info><summary status="${status}"/><messages>${w}</messages></xml></validation>`;
+const DE15 = '<error type="27">[BR-DE-15] Das Element "Buyer reference" (BT-10) muss übermittelt werden. [ID BR-DE-15] from /xslt/XR_30/XRechnung-CII-validation.xslt)</error>';
+r = parseMustangReport(xr(DE15), {});
+gleich([r.konform, r.errorCount, r.meldungen, r.formaleHinweise.length, /Nur formale XRechnung-Regeln/.test(r.hinweis)], ['gruen', 0, [], 1, true],
+  'XRechnung: nur BR-DE-15 -> grün, formaler Hinweis');
+r = parseMustangReport(xr(DE15 + '<error>[PEPPOL-EN16931-R010] Buyer electronic address [ID PEPPOL-EN16931-R010] from /xslt/x.xslt)</error>'
+  + '<notice>[BR-DE-17] Rechnungsart [ID BR-DE-17] from /xslt/x.xslt)</notice>'), {});
+gleich([r.konform, r.formaleHinweise.length, r.meldungen.map(x => x.level)], ['gelb', 2, ['warning']], 'XRechnung: formale Fehler und eine Warnung -> gelb');
+r = parseMustangReport(xr(DE15 + '<error>[BR-CO-25] Fälligkeit [ID X] from /xslt/x.xslt)</error>'), {});
+gleich([r.konform, r.errorCount, r.meldungen.map(x => x.text)], ['rot', 1, ['[BR-CO-25] Fälligkeit']], 'XRechnung: echter Fehler bleibt rot, BR-DE-15 nicht in den Meldungen');
+r = parseMustangReport(xr(''), {});
+gleich(r.konform, 'rot', 'invalid ohne greifbaren Fehler bleibt rot');
 
 // 7) Hinweistext
 gleich(hinweisWarnungen([]), 'Nur Warnungen, die Rechnung ist gültig.', 'ohne Text');

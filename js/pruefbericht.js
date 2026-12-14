@@ -216,8 +216,8 @@ function pbBerichtHtml(o) {
  *            und Verstöße gegen PDF/A aus dem <pdf>-Teil (veraPDF)
  * Wie im Prüfdienst (api/src/kosit.js, api/src/mustang.js): Leitweg, elektronische Adresse und
  * Geschäftsprozess (PEPPOL-EN16931-R001/R010/R020, BR-DE-15) sind kein Fehler der Rechnung und
- * heißen hier „Hinweis“. Mustang-<notice> zählt als Warnung, außer BR-DE-21 und Geschäftsprozess im
- * Profil EN 16931 (Hinweis). PDF/A bleibt eigene Art.
+ * heißen hier „Hinweis“, bei KoSIT und Mustang. Mustang-<notice> zählt als Warnung, außer BR-DE-21 und
+ * Geschäftsprozess im Profil EN 16931 (Hinweis). PDF/A bleibt eigene Art.
  * @returns {{ werkzeug: string, zeit: string, befunde: Array<{level:string,text:string}> }}
  *          zeit als ISO-Zeitpunkt in UTC, wenn das Werkzeug eine Zeit nennt
  */
@@ -257,7 +257,9 @@ function pbRohbericht(text) {
     const re = /<(error|notice|warning)\b[^>]*>([\s\S]*?)<\/\1>/gi;
     while ((m = re.exec(xmlTeil))) {
       const formal = ohneXRechnung && m[1].toLowerCase() !== 'error' && /\bBR-DE-21\b|PEPPOL-EN16931-R001\b/i.test(ent(m[2]));
-      dazu(m[1].toLowerCase() === 'error' ? 'error' : formal ? 'formal' : 'warning', sauber(m[2]));
+      // Fehler zu Leitweg, elektronischer Adresse und Geschäftsprozess: Hinweis wie im KoSIT-Pfad (seit 14.12.2026)
+      const fehler = m[1].toLowerCase() === 'error';
+      dazu(fehler && NICHT_UST.test(ent(m[2])) ? 'formal' : fehler ? 'error' : formal ? 'formal' : 'warning', sauber(m[2]));
     }
     // veraPDF: TestAssertion [ruleId=RuleId [… clause=6.2.11.4.2, testNumber=2], status=failed, message=…, errorMessage=…]
     const pa = /TestAssertion \[ruleId=RuleId \[[^\]]*?clause=([^,\]]+)[^\]]*\], status=failed, message=([\s\S]*?), location=[\s\S]*?errorMessage=([\s\S]*?)\](?=, TestAssertion|\], isCompliant|\]\s*$)/g;

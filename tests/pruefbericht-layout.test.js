@@ -133,4 +133,12 @@ hat(P.pbBerichtHtml(d), '<title>Prüfbericht RE1</title>', 'Monitoring: Titel mi
   ohne(P.pbBerichtHtml({ zeilen: [], akzent: '#047857', befunde: [], leer: 'Keine Befunde.' }), 'Was ist zu tun', 'ohne Befunde kein Abschnitt');
 }
 
+// Mustang-Bericht: BR-DE-15 als Fehler gemeldet, im Bericht wie bei KoSIT ein Hinweis (14.12.2026)
+{
+  const rb = P.pbRohbericht('<validation datetime="2026-12-04 08:48:31"><xml><info><profile>urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0</profile></info>'
+    + '<messages><error type="27">[BR-DE-15] Das Element "Buyer reference" (BT-10) muss übermittelt werden. [ID BR-DE-15] from /xslt/x.xslt)</error>'
+    + '<error>[BR-CO-25] Fälligkeit [ID X] from /xslt/x.xslt)</error></messages></xml></validation>');
+  gleich(rb.befunde.map(b => b.level), ['error', 'formal'], 'Mustang: BR-DE-15 Hinweis, anderer Fehler bleibt Fehler');
+}
+
 console.log(`pruefbericht-layout: ${n} Prüfungen grün`);

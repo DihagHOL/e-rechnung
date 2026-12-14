@@ -74,8 +74,17 @@ function parseMustangReport(report, opts = {}) {
   const formalTexts = [];
   let m;
   // <error …>Text</error> — nur der Meldungstext; das criterion-XPath-Attribut ignorieren.
+  // Wie im KoSIT-Pfad (Punkt 5): Käuferreferenz/Leitweg (BR-DE-15), elektronische Adresse (R010/R020)
+  // und Geschäftsprozess (R001) sind umsatzsteuerlich kein Prüfgrund und machen die Rechnung nicht rot
+  // (Denis, 14.12.2026). Sie stehen als formaler Hinweis da.
+  const NICHT_UST = /PEPPOL-EN16931-R0(01|10|20)\b|\bBR-DE-15\b/i;
+  const formalErr = [];
   const errRe = /<error\b[^>]*>([\s\S]*?)<\/error>/gi;
-  while ((m = errRe.exec(xmlSec))) { const t = clean(m[1]); if (t) errTexts.push(t); }
+  while ((m = errRe.exec(xmlSec))) {
+    const t = clean(m[1]);
+    if (!t) continue;
+    if (NICHT_UST.test(decode(m[1]))) formalErr.push(t); else errTexts.push(t);
+  }
   // Profil laut Bericht. Mustang prüft deutsche Rechnungen auch gegen die Regeln der XRechnung.
   // Im Profil EN 16931 (ZUGFeRD/Factur-X für Kunden im Ausland) sind BR-DE-21 (Kennung nicht die
   // der XRechnung) und PEPPOL-EN16931-R001 (Geschäftsprozess) deshalb kein Mangel der Rechnung und
@@ -92,7 +101,9 @@ function parseMustangReport(report, opts = {}) {
 
   const errorCount = errTexts.length;      // echte Anzahl (Mustang listet je Position)
   const warningCount = warnTexts.length;
-  const invalid = /status\s*=\s*"?invalid/i.test(xmlSec) || errorCount > 0;
+  // „invalid“ ohne greifbaren Fehler bleibt rot, sind alle Fehler formal, ist es kein Ablehnungsgrund
+  const invalid = errorCount > 0 || (/status\s*=\s*"?invalid/i.test(xmlSec) && !formalErr.length);
+  formalTexts.unshift(...formalErr);
 
   // Fuer Anzeige/Text identische Meldungen zusammenfassen (sonst 7x dieselbe Zeile).
   const uniq = arr => Array.from(new Set(arr));
@@ -108,6 +119,11 @@ function parseMustangReport(report, opts = {}) {
     hinweis = 'Profil-/Formatfehler (ZUGFeRD/Factur-X): ' + first.slice(0, 240);
   } else if (warningCount) {
     hinweis = hinweisWarnungen(warnTexts);
+  }
+  if (!invalid && formalErr.length) {
+    hinweis = [hinweis, 'Nur formale XRechnung-Regeln verletzt (Leitweg, elektronische Adresse). '
+      + 'Umsatzsteuerlich kein Prüfgrund, bei öffentlichen Auftraggebern gesondert nach ERechV prüfen.']
+      .filter(Boolean).join(' ');
   }
 
   // MINIMUM/BASIC-WL sind KEINE E-Rechnung (UStAE 14.1 Abs. 14) -> HARTER STOPP:
@@ -130,7 +146,7 @@ function parseMustangReport(report, opts = {}) {
     warningCount,
     meldungen,
     meldungenText: meldungen.map(x => (x.level === 'error' ? 'Fehler' : 'Warnung') + ': ' + x.text).join(' | '),
-    // BR-DE-21 und Geschäftsprozess im Profil EN 16931: kein Mangel, wie beim KoSIT-Pfad nur zur Info
+    // Leitweg, elektronische Adresse, Geschäftsprozess, im Profil EN 16931 auch BR-DE-21: kein Mangel, nur zur Info
     formaleHinweise: uniq(formalTexts).slice(0, 20),
     hinweis,
     pdfaMangel,               // PDF/A-3-Huelle fehlerhaft (separat; kein Konformitaets-K.o.)
