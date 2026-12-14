@@ -101,4 +101,36 @@ gleich(['Gruen - KoSIT ok', 'Rot - Fehler', 'Ungeprueft'].map(k => M._monBericht
   ['#047857', '#B42318', '#17509E'], 'Monitoring: Farbe grün, rot, sonst Azurblau');
 hat(P.pbBerichtHtml(d), '<title>Prüfbericht RE1</title>', 'Monitoring: Titel mit Nummer');
 
+// „Was ist zu tun“: Klartext für Lieferanten je Regel, Bestellnummer aus dem Inhalt (erfundene Werte)
+{
+  const tun = P.pbWasTun([
+    { level: 'error', text: '[BR-DE-15] Das Element "Buyer reference" (BT-10) muss übermittelt werden.' },
+    { level: 'warning', text: '[CII-SR-449] - Only one delivery to location identifier should be present' },
+    { level: 'warning', text: '[CII-SR-013] - Name should not be present' },
+    { level: 'formal', text: '[PEPPOL-EN16931-R010] Elektronische Adresse des Käufers fehlt' },
+    { level: 'error', text: '[XX-99] unbekannte Regel' },
+    { level: 'pdfa', text: 'Klausel 6.2.11.4.2: Schrift nicht eingebettet' },
+  ], { bestellnummer: '4711' });
+  gleich(tun.map(e => [e.titel, e.regeln]), [
+    ['Käuferreferenz fehlt (BT-10)', ['BR-DE-15']],
+    ['Angaben, die der Standard nicht vorsieht', ['CII-SR-449', 'CII-SR-013']],
+    ['Elektronische Adresse (BT-34, BT-49)', ['PEPPOL-EN16931-R010']],
+    ['PDF ist kein PDF/A-3', []],
+    ['Weitere Befunde', []],
+  ], 'Was ist zu tun: je Regel einmal, Unbekanntes am Ende');
+  hat(tun[0].text, 'unsere Bestellnummer 4711', 'BR-DE-15 nennt die Bestellnummer');
+  gleich(P.pbWasTun([{ level: 'formal', text: '[XX-1] nur Hinweis' }]), [], 'unbekannter Hinweis: nichts zu tun');
+  gleich(P._pbBestellnummer([{ name: 'BuyerOrderReferencedDocument', tiefe: 2, wert: '' }, { name: 'IssuerAssignedID', tiefe: 3, wert: '4711' }]),
+    '4711', 'Bestellnummer aus CII');
+  gleich(P._pbBestellnummer([{ name: 'OrderReference', tiefe: 1, wert: '' }, { name: 'ID', tiefe: 2, wert: 'B-9' }]), 'B-9', 'Bestellnummer aus UBL');
+  gleich(P._pbBestellnummer([{ name: 'SellerOrderReferencedDocument', tiefe: 2, wert: '' }, { name: 'IssuerAssignedID', tiefe: 3, wert: 'LA-1' }]),
+    '', 'Auftragsnummer des Lieferanten zählt nicht');
+  const mitTun = P.pbBerichtHtml({ zeilen: [], akzent: '#B42318', befunde: [{ level: 'error', text: '[BR-DE-15] fehlt' }],
+    inhalt: [{ tiefe: 0, name: 'BuyerOrderReferencedDocument', wert: '', attr: [] }, { tiefe: 1, name: 'IssuerAssignedID', wert: '4711', attr: [] }] });
+  hat(mitTun, '>Was ist zu tun</h2>', 'Bericht: Abschnitt Was ist zu tun');
+  hat(mitTun, 'unsere Bestellnummer 4711', 'Bericht: Bestellnummer aus dem Inhalt');
+  gleich(mitTun.indexOf('Was ist zu tun') < mitTun.indexOf('Inhalt der Rechnung'), true, 'Bericht: Was ist zu tun vor dem Inhalt');
+  ohne(P.pbBerichtHtml({ zeilen: [], akzent: '#047857', befunde: [], leer: 'Keine Befunde.' }), 'Was ist zu tun', 'ohne Befunde kein Abschnitt');
+}
+
 console.log(`pruefbericht-layout: ${n} Prüfungen grün`);

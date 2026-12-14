@@ -23,6 +23,97 @@ const PB_ARTEN = {
   pdfa:    ['PDF/A', '#B45309'],
 };
 
+/**
+ * „Was ist zu tun“ für Lieferanten: je Prüfregel ein kurzer Klartext, was im Rechnungsprogramm zu
+ * ändern ist. Ausgewählt nach den häufigsten Befunden im Eingang (Stand 12/2026, BR-DE-15 vorn).
+ * text bekommt den Kontext ({ bestellnummer }) aus dem Rechnungsinhalt.
+ */
+const PB_TUN = [
+  { re: /^BR-DE-15$/, titel: 'Käuferreferenz fehlt (BT-10)', text: k => 'Ihre Rechnung ist als XRechnung gekennzeichnet, '
+    + 'dort ist die Käuferreferenz Pflicht (im XML „BuyerReference“). Wir sind keine Behörde und haben keine Leitweg-ID. '
+    + `Tragen Sie bitte ${k.bestellnummer ? 'unsere Bestellnummer ' + k.bestellnummer : 'unsere Bestellnummer'} oder eine mit uns `
+    + 'vereinbarte Referenz ein. In vielen Rechnungsprogrammen heißt das Feld „Leitweg-ID“ oder „Käuferreferenz“ und steht '
+    + 'beim Kunden. Senden Sie ZUGFeRD im Profil EN 16931 (Comfort), ist das Feld nicht Pflicht.' },
+  { re: /^BR-DE-21$/, titel: 'Kennung des Standards (BT-24)', text: () => 'Die Rechnung trägt die Kennung eines anderen '
+    + 'Standards, zum Beispiel ZUGFeRD im Profil EN 16931. Das nehmen wir an, Sie müssen nichts ändern. Für eine XRechnung '
+    + 'lautet die Kennung urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0.' },
+  { re: /^BR-DE-5$/, titel: 'Ansprechpartner fehlt (BT-41)', text: () => 'Bitte hinterlegen Sie in Ihrem Rechnungsprogramm '
+    + 'beim Absender einen Ansprechpartner oder eine Abteilung. Er wird dann in jeder E-Rechnung mitgeschickt.' },
+  { re: /^BR-DE-(6|27)$/, titel: 'Telefonnummer des Ansprechpartners (BT-42)', text: () => 'Bitte hinterlegen Sie in Ihrem '
+    + 'Rechnungsprogramm beim Absender eine Telefonnummer des Ansprechpartners mit mindestens drei Ziffern.' },
+  { re: /^BR-DE-(7|28)$/, titel: 'E-Mail des Ansprechpartners (BT-43)', text: () => 'Bitte hinterlegen Sie beim Absender '
+    + 'eine gültige E-Mail-Adresse des Ansprechpartners, mit genau einem @ und ohne Leerzeichen.' },
+  { re: /^BR-DE-1$/, titel: 'Zahlungsangaben fehlen (BG-16)', text: () => 'Bitte schicken Sie die Zahlungsart (BT-81) und bei '
+    + 'Überweisung Ihre IBAN (BT-84) in der E-Rechnung mit. Steht die Bankverbindung nur im PDF, fehlt sie in den Daten, '
+    + 'aus denen wir buchen.' },
+  { re: /^BR-DE-19$/, titel: 'IBAN ungültig (BT-84)', text: () => 'Die IBAN in der E-Rechnung ist ungültig. Bitte prüfen Sie '
+    + 'die Bankverbindung in Ihren Stammdaten.' },
+  { re: /^BR-DE-17$/, titel: 'Rechnungsart (BT-3)', text: () => 'Der Code der Rechnungsart ist in XRechnung nicht vorgesehen. '
+    + 'Üblich sind 380 (Rechnung), 381 (Gutschrift), 384 (Rechnungskorrektur) und 326 (Teilrechnung).' },
+  { re: /^BR-CO-26$/, titel: 'Kennung des Verkäufers fehlt', text: () => 'Bitte schicken Sie Ihre USt-IdNr. (BT-31) mit, '
+    + 'ersatzweise die Handelsregisternummer (BT-30).' },
+  { re: /^BR-CO-09$/, titel: 'USt-IdNr. ohne Ländercode', text: () => 'Bitte geben Sie die USt-IdNr. mit Ländercode an, '
+    + 'zum Beispiel DE123456789.' },
+  { re: /^BR-CO-25$/, titel: 'Fälligkeit fehlt', text: () => 'Bitte schicken Sie ein Fälligkeitsdatum (BT-9) oder die '
+    + 'Zahlungsbedingungen (BT-20) mit.' },
+  { re: /^(BR-CO-1[0-7]|BR-S-0[89])$/, titel: 'Summen passen nicht zusammen', text: () => 'Die Beträge in der E-Rechnung '
+    + 'ergeben die genannten Summen nicht, oft wegen Rundung im Rechnungsprogramm. Bitte geben Sie die Meldung an Ihren '
+    + 'Softwareanbieter und erzeugen Sie die Rechnung neu.' },
+  { re: /^BR-02$/, titel: 'Rechnungsnummer fehlt (BT-1)', text: () => 'Bitte schicken Sie die Rechnungsnummer in der '
+    + 'E-Rechnung mit, nicht nur im PDF.' },
+  { re: /^BR-27$/, titel: 'Negativer Einzelpreis (BT-146)', text: () => 'Der Preis je Einheit darf nicht negativ sein. '
+    + 'Gutschriften und Rabatte bitte als negative Menge oder als Abschlag angeben.' },
+  { re: /^BR-CL-23$/, titel: 'Mengeneinheit (BT-130)', text: () => 'Die Einheit ist kein gültiger Code nach UN/ECE Rec. 20. '
+    + 'Gültig sind zum Beispiel H87 (Stück), C62 (Einheit), KGM (Kilogramm), MTR (Meter), HUR (Stunde) und LS (Pauschale).' },
+  { re: /^BR-AE-\d+$/, titel: 'Reverse Charge', text: () => 'Bei Steuerschuldnerschaft des Leistungsempfängers müssen Ihre '
+    + 'USt-IdNr. und unsere USt-IdNr. in der E-Rechnung stehen, dazu der Befreiungsgrund.' },
+  { re: /^PEPPOL-EN16931-R0(10|20)$/, titel: 'Elektronische Adresse (BT-34, BT-49)', text: () => 'In der E-Rechnung fehlt '
+    + 'die E-Mail-Adresse des Verkäufers oder des Käufers. Das ist kein Mangel der Rechnung, bitte künftig mitschicken.' },
+  { re: /^PEPPOL-EN16931-R001$/, titel: 'Kennung des Geschäftsprozesses (BT-23)', text: () => 'Kein Mangel der Rechnung. '
+    + 'Für XRechnung lautet die Kennung urn:fdc:peppol.eu:2017:poacc:billing:01:1.0.' },
+  { re: /^(CII|UBL)-SR-\d+$/, titel: 'Angaben, die der Standard nicht vorsieht', text: () => 'Das XML enthält Elemente, die '
+    + 'im Profil EN 16931 nicht vorgesehen sind. Das ist eine Warnung, die Rechnung bleibt gültig. Bitte geben Sie die '
+    + 'Meldung an Ihren Softwareanbieter.' },
+];
+const PB_TUN_PDFA = { titel: 'PDF ist kein PDF/A-3', text: () => 'ZUGFeRD verlangt ein PDF/A-3 mit eingebetteter XML. Bitte '
+  + 'prüfen Sie die Exporteinstellung im Rechnungsprogramm, oder senden Sie eine reine XRechnung (XML-Datei).' };
+const PB_TUN_SONST = { titel: 'Weitere Befunde', text: () => 'Die Meldung oben nennt das betroffene Feld (BT-Nummer). Bitte '
+  + 'geben Sie sie an Ihren Softwareanbieter oder an die Stelle, die Ihre E-Rechnungen erzeugt.' };
+
+/** Bestellnummer (BT-13) aus dem Rechnungsinhalt: CII BuyerOrderReferencedDocument, UBL OrderReference. */
+function _pbBestellnummer(inhalt) {
+  const z = inhalt || [];
+  for (let i = 0; i < z.length; i++) {
+    if (z[i].name !== 'BuyerOrderReferencedDocument' && z[i].name !== 'OrderReference') continue;
+    for (let j = i + 1; j < z.length && z[j].tiefe > z[i].tiefe; j++) {
+      if ((z[j].name === 'IssuerAssignedID' || z[j].name === 'ID') && z[j].wert) return z[j].wert;
+    }
+  }
+  return '';
+}
+
+/**
+ * „Was ist zu tun“ zu den Befunden: je Regel ein Eintrag, PDF/A einmal, Unbekanntes einmal am Ende.
+ * @returns {Array<{ titel: string, regeln: string[], text: string }>}
+ */
+function pbWasTun(befunde, kontext = {}) {
+  const liste = [], sonst = [];
+  const eintrag = (vorlage, regel) => {
+    let e = liste.find(x => x.vorlage === vorlage);
+    if (!e) { e = { vorlage, titel: vorlage.titel, regeln: [], text: vorlage.text(kontext) }; liste.push(e); }
+    if (regel && !e.regeln.includes(regel)) e.regeln.push(regel);
+  };
+  for (const b of befunde || []) {
+    if (b.level === 'pdfa') { eintrag(PB_TUN_PDFA, ''); continue; }
+    const regel = (String(b.text || '').match(/\[([A-Z]+(?:-[A-Z0-9]+)+)\]/) || ['', ''])[1];
+    const vorlage = regel && PB_TUN.find(x => x.re.test(regel));
+    if (vorlage) eintrag(vorlage, regel);
+    else if (b.level === 'error' || b.level === 'warning') sonst.push(regel);
+  }
+  if (sonst.length) eintrag(PB_TUN_SONST, '');
+  return liste.map(({ titel, regeln, text }) => ({ titel, regeln, text }));
+}
+
 function pbEsc(s) {
   return String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -43,6 +134,17 @@ function pbInhalt(wurzel, max = PB_MAX_INHALT) {
   };
   if (wurzel) lauf(wurzel, 0);
   return zeilen;
+}
+
+function _pbWasTunHtml(liste) {
+  if (!liste.length) return '';
+  const F = PB_F;
+  return `<h2 style="font-size:16px;color:${F.navy};margin:26px 0 8px;">Was ist zu tun</h2>`
+    + `<ol style="margin:0;padding-left:22px;">`
+    + liste.map(e => `<li style="margin:0 0 10px;"><strong style="color:${F.navy};">${pbEsc(e.titel)}</strong>`
+      + (e.regeln.length ? ` <span style="font-size:12px;color:${F.grau};">(${pbEsc(e.regeln.join(', '))})</span>` : '')
+      + `<br>${pbEsc(e.text)}</li>`).join('')
+    + '</ol>';
 }
 
 function _pbInhaltHtml(zeilen, max) {
@@ -101,7 +203,8 @@ function pbBerichtHtml(o) {
       return `<tr><td style="${td}font-weight:600;color:${farbe};">${art}</td><td style="${td}">${pbEsc(b.text)}</td></tr>`;
     }).join('')
     + (!befunde.length && o.leer ? `<tr><td style="${td}"></td><td style="${td}color:${F.grau};">${pbEsc(o.leer)}</td></tr>` : '')
-    + '</table>' + _pbInhaltHtml(o.inhalt, o.max || PB_MAX_INHALT)
+    + '</table>' + _pbWasTunHtml(pbWasTun(befunde, { bestellnummer: _pbBestellnummer(o.inhalt) }))
+    + _pbInhaltHtml(o.inhalt, o.max || PB_MAX_INHALT)
     + (fuss.length ? `<p style="margin:26px 0 0;font-size:12px;color:${F.grau};">${fuss.join('<br>')}</p>` : '')
     + '</div></body></html>';
 }
@@ -178,5 +281,5 @@ function _pbSortiert(befunde) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { PB_F, PB_SCHRIFT, PB_MAX_INHALT, pbEsc, pbInhalt, pbBerichtHtml, pbRohbericht };
+  module.exports = { PB_F, PB_SCHRIFT, PB_MAX_INHALT, pbEsc, pbInhalt, pbBerichtHtml, pbRohbericht, pbWasTun, _pbBestellnummer };
 }
