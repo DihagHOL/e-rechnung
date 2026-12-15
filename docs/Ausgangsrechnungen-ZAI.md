@@ -1,6 +1,6 @@
 # Ausgangsrechnungen ZAI im Konverter
 
-Stand: 27.10.2026
+Stand: 15.12.2026
 
 Die Zaigler-Rechnungen kommen als PDF aus ALF. Der Konverter liest sie aus und erzeugt daraus XRechnung oder ZUGFeRD. Grundlage für die Anpassung waren die Rechnungsmails, die im Oktober 2026 an Kunden gingen, und der handschriftliche Abgleich von Rechnung 2026.001965 mit dem Original.
 
@@ -60,3 +60,13 @@ Admins pflegen die Liste unter Einstellungen, Abschnitt „Rechnungsadressen der
 - Die Bestellnummer im Kopf (BT-13) ist die erste Best.Nr. im Beleg. Hat eine Rechnung Positionen aus mehreren Bestellungen, stehen die übrigen im Positionshinweis der jeweiligen Position.
 
 Die lesbare PDF-Ansicht von XML-Dateien (/api/convert und Monitoring) zeigt die neuen Felder seit dem Deploy vom 26.10.2026. Die Rechnungsadresse des Kunden steht dort im Block Rechnungsempfänger unter der Anschrift, die Mail aus dem ALF-Kopf beim Rechnungssteller.
+
+## Rechnungen an andere Werke der Gruppe
+
+Auf einer Rechnung von Zaigler an Gienanth, Lintorf oder Meuselwitz stehen zwei Werke im Text. Der Briefkopf und der Fuß von Zaigler sind Grafik, unten steht dagegen die Rechnungsmail des Kunden („Rechnungsempfänger: …“). Den Aussteller bestimmt der Konverter deshalb in dieser Reihenfolge (`_detectCompany` in `js/parser.js`, seit 15.12.2026):
+
+1. das Formular, nach dem der Beleg gelesen wird (Zaigler: „Beleg-Nr.“ und dihag-zaigler),
+2. der Rechnungsfuß,
+3. der erste Treffer im Text.
+
+Die gedruckte Rechnungsmail des Kunden zählt dabei nie. Das gilt für alle Werke, `tests/interne-rechnungen.test.js` prüft jedes Werk an jedes andere. Anlass war die angehängte Seite „Betriebsurlaub zum Jahreswechsel“: Durch sie stand www.dihag-zaigler.com nicht mehr im Fußbereich, und die Rechnungen an Gienanth galten als Belege von EIS.

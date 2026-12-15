@@ -233,18 +233,31 @@ const _COMPANY_REGISTRY = {
 
 };
 
+/** Gedruckte Rechnungsmail des Kunden („Rechnungsempfänger: …“, „Rechnungs-Mail: …“) */
+const _KUNDENMAIL_RE = /Rechnungs-?(?:empf(?:ä|ae)nger(?:-?(?:E-?Mail|Mail))?|(?:E-?)?Mail(?:-?Adresse)?)\s*:\s*([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/i;
+
 /**
  * Erkennt den Rechnungssteller anhand des PDF-Volltexts.
  * Gibt die Registry-Daten (ohne _detect) zurück oder null.
+ *
+ * Auf einer Rechnung zwischen eigenen Werken stehen zwei Werke im Text. Den Aussteller verrät zuerst
+ * das Formular (layoutWerke, von extractInvoiceDataFromItems), dann der Rechnungsfuß. Die gedruckte
+ * Rechnungsmail des Kunden zählt nie: Bei Zaigler steht „Rechnungsempfänger: …@dihag-gienanth.com“
+ * unten, der eigene Briefkopf ist dagegen Grafik und fehlt im Text.
  */
-function _detectCompany(fullText, footerText) {
+function _detectCompany(fullText, footerText, layoutWerke) {
+  const ohneKundenmail = t => String(t || '').replace(new RegExp(_KUNDENMAIL_RE.source, 'gi'), ' ');
+  const text = ohneKundenmail(fullText);
+  const fuss = ohneKundenmail(footerText);
   // Skelett-/inaktive Werke überspringen (kein _detect oder _aktiv:false)
-  const treffer = Object.entries(_COMPANY_REGISTRY)
-    .filter(([, entry]) => entry._aktiv !== false && entry._detect && entry._detect.test(fullText));
-  if (!treffer.length) return null;
+  const imText = Object.entries(_COMPANY_REGISTRY)
+    .filter(([, entry]) => entry._aktiv !== false && entry._detect && entry._detect.test(text));
+  if (!imText.length) return null;
+  const imLayout = imText.filter(([key]) => (layoutWerke || []).includes(key));
+  const treffer = imLayout.length ? imLayout : imText;
   // Mehrere Werke im Text: Der Aussteller steht im Rechnungsfuß, der Kunde in der Anschrift oben.
   // Eine Rechnung von Gienanth an SHB nennt SHB im Anschriftfenster, der Fuß gehört Gienanth.
-  const imFuss = treffer.filter(([, entry]) => footerText && entry._detect.test(footerText));
+  const imFuss = treffer.filter(([, entry]) => entry._detect.test(fuss));
   const [key, entry] = (imFuss.length ? imFuss : treffer)[0];
   // Interne Felder (_detect, _aktiv, _werk, …) nicht ins Ergebnis
   const data = {};
@@ -289,9 +302,11 @@ function extractInvoiceDataFromItems(allItems) {
 
   let result;
   let eigenesLayout = false;   // Parser liest Lieferanschrift und Lieferschein selbst
+  let layoutWerke = [];        // Werke, die dieses Formular ausstellen (für _detectCompany)
 
   // Englischsprachige WGC-Rechnung (Item/Product/pcs.-Format)
   if (_isEnglishIndustrialInvoice(fullText)) {
+    layoutWerke = ['WGC'];
     result = {
       ...extractMetadataEnglish(fullText),
       ...extractSellerEnglish(footerText, fullText),
@@ -300,6 +315,7 @@ function extractInvoiceDataFromItems(allItems) {
     };
   // Deutschsprachige WGC-Rechnung (Pos/Artikel/Stück-Format)
   } else if (_isGermanWGCInvoice(fullText)) {
+    layoutWerke = ['WGC'];
     result = {
       ...extractMetadataGermanWGC(fullText),
       ...extractSeller(footerText, fullText),
@@ -308,6 +324,7 @@ function extractInvoiceDataFromItems(allItems) {
     };
   // SHB-Rechnung (Bezeichnung/Preis/Nettowert-Format)
   } else if (_isGermanSHBInvoice(fullText)) {
+    layoutWerke = ['SHB'];
     result = {
       ...extractMetadataGermanSHB(fullText),
       ...extractSeller(footerText, fullText),
@@ -317,18 +334,22 @@ function extractInvoiceDataFromItems(allItems) {
     };
   // MEG-Rechnung (Meuselwitz Guss, pdfFactory-Druck, Kopf und Fuß als Grafik)
   } else if (_isMegInvoice(fullText)) {
+    layoutWerke = ['MEG'];
     result = extractMeg(fullText);
     eigenesLayout = true;
   // SAP Adobe-Formular (EWA, LEG; de/en/fr)
   } else if (_isSapFormular(fullText)) {
+    layoutWerke = ['EWA', 'LEG'];
     result = { ...extractSeller(footerText, fullText), ...extractSapFormular(fullText, allItems) };
     eigenesLayout = true;
   // EIS-Rechnung (Gienanth, SAP-Formular mit Feldnummern (10) bis (34))
   } else if (_isEisInvoice(fullText)) {
+    layoutWerke = ['EIS'];
     result = { ...extractSeller(footerText, fullText), ...extractEis(fullText) };
     eigenesLayout = true;
   // ZAI-Rechnung (Zaigler, combit-Layout: Beleg-Nr./Pos. Bezeichnung Menge …)
   } else if (_isZaiInvoice(fullText)) {
+    layoutWerke = ['ZAI'];
     result = {
       ...extractMetadataZai(fullText),
       ...extractSeller(footerText, fullText),   // Tel/E-Mail/IBAN/BIC aus dem Text
@@ -355,7 +376,7 @@ function extractInvoiceDataFromItems(allItems) {
   // Rechnungsmail des Kunden (BT-49), wenn das ERP sie druckt
   // („Rechnungsempfänger: rechnung@kunde.de", ALF seit Oktober 2026; „Rechnungs-Mail :“, SHB)
   if (!result.kaeufermail) {
-    const rm = fullText.match(/Rechnungs-?(?:empf(?:ä|ae)nger(?:-?(?:E-?Mail|Mail))?|(?:E-?)?Mail(?:-?Adresse)?)\s*:\s*([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/i);
+    const rm = fullText.match(_KUNDENMAIL_RE);
     // Eine Adresse mit der Domain des Rechnungsstellers ist dessen eigene Rechnungsadresse, nicht die des Kunden
     const domain = s => String(s || '').toLowerCase().split('@')[1] || '';
     if (rm && !(domain(result.verkaeuferemail) && domain(rm[1]) === domain(result.verkaeuferemail))) result.kaeufermail = rm[1];
@@ -377,7 +398,7 @@ function extractInvoiceDataFromItems(allItems) {
   // Bekannten Rechnungssteller erkennen → kanonische Stammdaten überschreiben.
   // IBAN/BIC sind hiervon AUSGENOMMEN: sie stammen aus dem Rechnungsfuß, weil
   // WGC je nach Factoring zwei verschiedene Bankkonten (IBANs) verwendet.
-  const company = _detectCompany(fullText, footerText);
+  const company = _detectCompany(fullText, footerText, layoutWerke);
   if (company) {
     const extractedIban = result.iban;
     const extractedBic  = result.bic;
