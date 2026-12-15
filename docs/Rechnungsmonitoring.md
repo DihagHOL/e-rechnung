@@ -329,6 +329,15 @@ die Zuordnung, die USt-IdNr., den Namen, eine gemerkte Schreibweise oder die Abs
 Kommt die Rechnungsmail genau von der beim Lieferanten gemerkten `mail`, ist es dieser
 Lieferant, auch wenn im PDF etwas anderes gelesen wurde. noreply-Adressen zählen nicht. Name,
 Schreibweise und Adresse zählen nicht, wenn beide USt-IdNr. bekannt sind und sich unterscheiden.
+
+**Gleichzeitiges Speichern** (seit 15.12.2026): Das Register ist eine Datei für alle Werke.
+Speichern zwei zugleich, lehnt SharePoint den zweiten ab (412), damit kein Eintrag verloren geht.
+Das Monitoring lädt dann neu und versucht es bis zu sechsmal mit wachsender, zufälliger Pause
+(`UG.konfliktVersuche`, `UG.konfliktPause`). Bis dahin gab es nur einen neuen Versuch ohne Pause.
+„Daten prüfen“ schreibt Bestätigung und Prüfung in einem Schritt. Klappt es trotzdem nicht, sagt
+der Dialog, dass die Werte an der Rechnung stehen und nur die Prüfung fehlt, noch einmal
+speichern genügt.
+
 Die Kreditorenbuchhaltung braucht „Mitwirken“ auf den **Ordner** `Dokumente/Monitoring`, nicht
 nur auf einzelne Dateien darin: Die Registerdatei entsteht beim ersten Speichern und erbt die
 Rechte des Ordners. Sieht ein Konto den Ordner nicht, sagt das der Untertitel des Monitorings

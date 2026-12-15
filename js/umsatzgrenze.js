@@ -35,6 +35,10 @@ const UG = {
   // 17.11.2026: erst ab 1.1.). Vorher legt der Dialog keine Mailaufträge an, sonst gingen sie
   // beim Einschalten des Flows auf einen Schlag raus, mit dem Text von 2026.
   versandAb: '2027-01-01',
+  // Alle Werke schreiben in dieselbe Registerdatei. Haben zwei zugleich gespeichert, versucht es
+  // das Monitoring mit wachsender, zufälliger Pause (ms) neu.
+  konfliktVersuche: 6,
+  konfliktPause: 250,
 };
 
 /** Läuft der Versand an Lieferanten schon (UG.versandAb)? heute: JJJJ-MM-TT, sonst das aktuelle Datum. */
@@ -462,12 +466,32 @@ function ugLieferantMerken(alt, name, r, user, jetzt, opt) {
   return e;
 }
 
+/** Pause vor dem n-ten neuen Versuch: wächst bis zum Achtfachen und streut, damit zwei nicht wieder zusammenstoßen. */
+function _ugPause(n) {
+  return UG.konfliktPause * Math.pow(2, Math.min(n - 1, 3)) * (0.5 + Math.random());
+}
+
+let _ugKette = Promise.resolve();
+
 /**
- * Register schreiben: aendern(daten) baut aus dem aktuellen Stand den neuen. Mit If-Match;
- * hat jemand anderes zwischendurch gespeichert (412), neu laden und einmal wiederholen.
+ * Register schreiben: aendern(daten) baut aus dem aktuellen Stand den neuen. In diesem Fenster
+ * immer nur einer nach dem anderen, sonst stoßen zwei schnelle Klicks zusammen.
  */
-async function _ugSchreiben(aendern) {
-  for (let versuch = 0; versuch < 2; versuch++) {
+function _ugSchreiben(aendern) {
+  const lauf = _ugKette.then(() => _ugSchreibenJetzt(aendern));
+  _ugKette = lauf.catch(() => {});
+  return lauf;
+}
+
+/**
+ * Mit If-Match, damit niemand den Eintrag eines anderen überschreibt. Hat jemand zwischendurch
+ * gespeichert (412, 409) oder speichert gerade (423): warten, neu laden, auf den neuen Stand
+ * anwenden. Bis 15.12.2026 gab es nur einen neuen Versuch ohne Pause, das reichte bei fünf
+ * Leuten gleichzeitig nicht.
+ */
+async function _ugSchreibenJetzt(aendern) {
+  for (let versuch = 0; versuch < UG.konfliktVersuche; versuch++) {
+    if (versuch > 0) await new Promise(weiter => setTimeout(weiter, _ugPause(versuch)));
     const token = await acquireToken(SP.scopes);
     if (!token) throw new Error('Nicht angemeldet.');
     if (versuch > 0) await ugLaden(_ug.siteId, token);
@@ -486,7 +510,7 @@ async function _ugSchreiben(aendern) {
       _ug.eTag = m.eTag;
       return neu;
     }
-    if ((resp.status === 412 || resp.status === 409) && versuch === 0) continue;
+    if (resp.status === 412 || resp.status === 409 || resp.status === 423) continue;
     // 404: Ordner für dieses Konto nicht sichtbar
     if (resp.status === 403 || resp.status === 401 || resp.status === 404) {
       throw new Error('Keine Schreibrechte auf das Lieferantenregister (Monitoring-Site, Dokumente/Monitoring/'
@@ -495,7 +519,7 @@ async function _ugSchreiben(aendern) {
     const t = await resp.text();
     throw new Error(`Speichern fehlgeschlagen (${resp.status}): ${t.slice(0, 200)}`);
   }
-  throw new Error('Speichern fehlgeschlagen: Das Register wurde gleichzeitig geändert. Bitte erneut versuchen.');
+  throw new Error('Im Lieferantenregister speichern gerade mehrere gleichzeitig. Bitte in ein paar Sekunden noch einmal speichern.');
 }
 
 /**
@@ -532,8 +556,9 @@ async function ugSpeichern(r, name, vermutung, vat, nummer, informiert, mail) {
  * Lieferant prüfen und bestätigen (Kreditorenbuchhaltung: Knopf im 800k-Dialog oder
  * „Bearbeiten“) und merken. Eine Einschätzung und die Mailadresse bleiben, die Rechnung
  * wird dem Lieferanten zugeordnet.
- * @param extra  { vat, vatSetzen } USt-IdNr., falls der Dialog sie kennt; vatSetzen: von Hand
- *               korrigiert, ersetzt die gemerkte
+ * @param extra  { vat, vatSetzen, daten } USt-IdNr., falls der Dialog sie kennt; vatSetzen: von
+ *               Hand korrigiert, ersetzt die gemerkte; daten { felder }: Rechnungsdaten geprüft,
+ *               im selben Schreibvorgang (wer und wann kommt dazu)
  */
 async function ugBestaetigen(r, name, extra) {
   const user = (typeof getAuthUser === 'function' && getAuthUser()) || {};
@@ -545,7 +570,8 @@ async function ugBestaetigen(r, name, extra) {
     lieferanten: Object.assign({}, d.lieferanten, { [key]: ugLieferantMerken(d.lieferanten[key], name, r, user, am,
       { bestaetigen: true, vat: extra && extra.vat, vatSetzen: !!(extra && extra.vatSetzen) }) }),
     rechnungen: Object.assign({}, d.rechnungen, { [ugRechnungKey(r)]: Object.assign({}, d.rechnungen[ugRechnungKey(r)],
-      { lieferant: key, am, von: user.username || '' }) }),
+      { lieferant: key, am, von: user.username || '' },
+      extra && extra.daten ? { daten: Object.assign({}, extra.daten, _ugWer(am)) } : {}) }),
   }));
   return neu.lieferanten[key];
 }

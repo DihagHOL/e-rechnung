@@ -239,9 +239,11 @@ async function _rdSpeichern() {
   knopf.forEach(k => { k.disabled = true; });
   _rdMeldung('Wird gespeichert…');
   const vorher = Object.assign({}, a.r);
+  let anRechnung = false;   // Werte an der Rechnung gespeichert, es fehlt höchstens das Register
   try {
     if (Object.keys(felder).length) {
       await _rdSchreiben(a.r, felder);
+      anRechnung = true;
       rdUebernehmen(a.r, felder);
       const z = a.r.bhQuelle;
       if (z) rdUebernehmen(z, felder);
@@ -252,23 +254,24 @@ async function _rdSpeichern() {
         if (d) rdUebernehmen(d, felder);
       }
     }
-    // Lieferant bestätigen und merken, mit der geprüften USt-IdNr.; geprüft an der Rechnung festhalten
+    // Lieferant bestätigen und merken, mit der geprüften USt-IdNr.; geprüft an der Rechnung festhalten.
+    // Beides in einem Schreibvorgang, das Register ist eine Datei für alle Werke.
     const name = String(neu.lieferant || '').trim();
     if (typeof ugBestaetigen === 'function' && name) {
-      await ugBestaetigen(vorher, name, { vat: rdVat(neu.vat), vatSetzen: geaendert.includes('vat') });
+      await ugBestaetigen(vorher, name, { vat: rdVat(neu.vat), vatSetzen: geaendert.includes('vat'), daten: { felder: geaendert } });
+    } else if (typeof ugRechnungSetzen === 'function') {
+      await ugRechnungSetzen(vorher, 'daten', { felder: geaendert });
     }
-    if (typeof ugRechnungSetzen === 'function') await ugRechnungSetzen(vorher, 'daten', { felder: geaendert });
     dlg.close();
     if (typeof a.onGespeichert === 'function') a.onGespeichert();
   } catch (e) {
-    const teil = Object.keys(felder).length && !/Schreibrechte auf ERAR|Speichern fehlgeschlagen|Aufbewahrung|Nicht angemeldet/.test(e.message || '')
-      ? 'Die Werte sind an der Rechnung gespeichert, aber nicht im Lieferantenregister: ' : '';
-    _rdMeldung(teil + (e.message || String(e)), 'nicht');
+    _rdMeldung((anRechnung ? 'Die Werte sind an der Rechnung gespeichert, sie gilt aber noch nicht als geprüft. ' : '')
+      + (e.message || String(e)), 'nicht');
     knopf.forEach(k => { k.disabled = false; });
-    if (teil && typeof a.onGespeichert === 'function') a.onGespeichert();
+    if (anRechnung && typeof a.onGespeichert === 'function') a.onGespeichert();
   }
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { RD_SPALTEN, rdMoeglich, rdGeprueft, rdBetrag, rdVat, rdWerte, rdAenderungen, rdUebernehmen };
+  module.exports = { RD_SPALTEN, rdDialogOeffnen, _rdSpeichern, rdMoeglich, rdGeprueft, rdBetrag, rdVat, rdWerte, rdAenderungen, rdUebernehmen };
 }
