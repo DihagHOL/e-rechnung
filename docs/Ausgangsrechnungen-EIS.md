@@ -41,7 +41,7 @@ Schlussrechnungen ziehen die erhaltenen Anzahlungen ab: Der Block „payments re
 | Sach-Nr., Warennummer, Zuschläge | Positionsbeschreibung | BT-154 |
 | LS … vom …, Auftragsnummer, Bestellnummer je Position | Positionshinweis | BT-127 |
 
-Die Auftragsnummer (14) steht auf manchen Belegen in derselben Zeile wie das Bestelldatum. Sie kommt in den Hinweis, nie in die Telefonnummer. An die Durchwahl wird nur eine ein- bis dreistellige Zahl angehängt, und nur wenn die Durchwahl nach „408“ abbricht (Stand 17.12.2026).
+Den Bestellblock (10) bis (14) liest der Konverter nach Spalten, die Kanten geben die Beschriftungen vor (Stand 17.12.2026). Eine umgebrochene Bestellnummer setzt er wieder zusammen, Leerzeichen in der Nummer bleiben erhalten. „Ihr Zeichen“ (10) und die Auftragsnummer (14) gelangen so weder in die Bestellnummer noch in die Telefonnummer. Fehlt eine Beschriftung, etwa nach der Texterkennung, zählt wie früher der Fließtext.
 
 Preise je 100 oder 1000 Stück rechnet der Konverter auf ein Stück um, so dass Menge mal Preis den gedruckten Gesamtpreis ergibt. Bei Zuschlägen (Metall- und Energieteuerung) gilt der Gesamtnettowert der Position. Bei einer Sammelrechnung ist das Lieferdatum das letzte Lieferscheindatum. Fehlt bei einer innergemeinschaftlichen Lieferung das Versanddatum (Lastschrift, Gutschrift), gilt das Belegdatum, weil EN 16931 dort ein Leistungsdatum verlangt.
 

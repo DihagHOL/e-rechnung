@@ -122,5 +122,7 @@ const dateinamen = async bytes => {
   for (const w of ['jbig2.wasm', 'openjpeg.wasm', 'qcms_bg.wasm']) {
     gleich(fs.readFileSync(path.join(__dirname, `../js/vendor/pdfjs-wasm-${version}/${w}`)).subarray(0, 4).toString('latin1'), '\0asm', w);
   }
+  gleich(/window\.pdfjsLib = \{ \.\.\.pdfjsLib, getDocument: optionen => pdfjsLib\.getDocument\(\{ wasmUrl, \.\.\.optionen \}\) \}/.test(lies('js/pdfjs-laden.mjs')), true,
+    'Decoder gelten für jeden Aufruf (Vorschau, Texterkennung, Monitoring)');
   console.log(`anlagen-seiten: ${n} Prüfungen grün`);
 })().catch(e => { console.error(e); process.exit(1); });

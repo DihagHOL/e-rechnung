@@ -8,7 +8,7 @@ const vm = require('vm');
 const ctx = { console: { log() {}, warn() {}, error() {} }, window: {}, Math, Date, JSON, RegExp, String, Number, Array, Object, Set, Map, parseFloat, parseInt, isNaN };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/parser.js'), 'utf8')
-  + '\nthis.eis = extractEis; this.istEis = _isEisInvoice; this.mail = _eisKontaktMail; this.nurInland = werkNurInland; this.unterschrift = werkDrittlandUnterschrift;'
+  + '\nthis.eis = extractEis; this.block = _eisBestellblock; this.istEis = _isEisInvoice; this.mail = _eisKontaktMail; this.nurInland = werkNurInland; this.unterschrift = werkDrittlandUnterschrift;'
   + '\nthis.adresse = _eisAdresse; this.werkErkennen = _detectCompany; this.formel = werkMailGrussformel; this.absender = werkMailAbsenderUnterschrift;', ctx);
 
 let n = 0;
@@ -193,6 +193,36 @@ gleich(r.verkaeuftel, '(0) 6351 408 262', 'Rest der Durchwahl und Auftragsnummer
 gleich(r.notiz.includes('unsere Auftragsnummer 34000262'), true, 'beides in einer Zeile: Auftragsnummer im Hinweis');
 r = mitDatumszeile('4500012345 Muster Erika (0) 6351 408', '09.07.2026 6999');
 gleich(r.verkaeuftel, '(0) 6351 408', 'vierstellige Auftragsnummer ergänzt keine Durchwahl');
+
+// 5c) Bestellblock nach Spalten (17.12.2026): Lage wie im Formular, w = Breite des Textes
+const w = t => t.length * 5.56;
+const feld = (text, x, y, page = 1) => ({ text, x, y, w: w(text), page, pw: 595, ph: 842 });
+const blockItems = (werte, englisch) => [
+  ...(englisch ? [['(10) your reference', 26], ['(11) order no', 136], ['date', 244], ['(12) your contact', 312], ['(13) direct dial', 386], ['(14) our order number', 451]]
+    : [['(10) Ihr Zeichen', 26], ['(11) Bestellnummer', 136], ['Datum', 244], ['(12) Ihr Kontakt', 312], ['(13) Durchwahl', 386], ['(14) Unsere', 451]]).map(([t, x]) => feld(t, x, 582)),
+  ...(englisch ? [] : [feld('Auftragsnummer', 451, 575)]),
+  ...werte.map(([t, x, y]) => feld(t, x, y)),
+  feld(englisch ? 'free' : 'frei', 26, 546), feld('(20)', 45, 546), feld('(19) Versandart', 193, 546), feld('X', 30, 530), feld('1.234', 467, 527),
+];
+const alsListe = b => (b ? [b.bestellnummer, b.datum, b.kontakt, b.durchwahl, b.auftrag] : b);
+const kontakt = [['Muster Erika', 315, 573], ['06351/408-999', 388, 573]];
+gleich(alsListe(ctx.block(blockItems([...kontakt, ['1599999901+1599999', 139, 570], ['6999', 462, 569], ['09.07.2026', 247, 565], ['902', 139, 558]], true))),
+  ['1599999901+1599999902', '09.07.2026', 'Muster Erika', '06351/408-999', '6999'], 'umgebrochene Bestellnummer wird zusammengesetzt');
+gleich(alsListe(ctx.block(blockItems([['Muster Erika', 315, 573], ['1/1 B99 49999', 139, 570], ['34009999', 462, 562]]))),
+  ['1/1 B99 49999', '', 'Muster Erika', '', '34009999'], 'Bestellnummer mit Leerzeichen');
+gleich(alsListe(ctx.block(blockItems([...kontakt, ['0009999938', 139, 570], ['281', 28, 565], ['01.01.2012', 247, 565], ['30009999', 462, 562]]))),
+  ['0009999938', '01.01.2012', 'Muster Erika', '06351/408-999', '30009999'], '„Ihr Zeichen“ gehört nicht zur Bestellnummer');
+gleich(alsListe(ctx.block(blockItems([['Muster Hans', 315, 573], ['(0) 6351 408', 388, 573], ['95009999', 139, 570], ['34009999', 462, 569], ['21.04.2026', 247, 565], ['262', 388, 561]], true))),
+  ['95009999', '21.04.2026', 'Muster Hans', '(0) 6351 408 262', '34009999'], 'Durchwahl über zwei Zeilen');
+gleich(ctx.block(blockItems([['Bestellung', 139, 570], ['Werk Nord', 139, 558]])).bestellnummer, 'Bestellung Werk Nord', 'Umbruch an einem Leerzeichen');
+gleich(ctx.block(blockItems([['AB-2026-', 139, 570], ['0815', 139, 558]])).bestellnummer, 'AB-2026-0815', 'Umbruch nach einem Bindestrich');
+gleich(ctx.block(blockItems([]).filter(i => !/^\(12\)/.test(i.text))), null, 'fehlt eine Beschriftung, zählt der Fließtext');
+gleich([ctx.block([]), ctx.block(undefined)], [null, null], 'ohne Formular');
+// Ganzer Weg: Die Spalten gehen vor, Telefon, Bestellung und Hinweis passen zusammen
+r = ctx.eis(rechnung, ctx.block(blockItems([...kontakt, ['1599999901+1599999', 139, 570], ['6999', 462, 569], ['09.07.2026', 247, 565], ['902', 139, 558]], true)));
+gleich([r.bestellnummer, r.verkaeufkontakt, r.verkaeuftel], ['1599999901+1599999902', 'Muster Erika', '06351/408-999'], 'Spalten gehen vor');
+gleich(r.notiz.includes('Bestellung 1599999901+1599999902 vom 09.07.2026, unsere Auftragsnummer 6999'), true, 'Hinweis mit voller Bestellnummer');
+gleich(ctx.eis(rechnung, { bestellnummer: 'X1', datum: '', kontakt: '', durchwahl: '', auftrag: '' }).verkaeuftel, '+49 6351 408-0', 'ohne Durchwahl die Zentrale');
 
 // Kontakt-Mail und Umfang
 gleich(ctx.mail('Müller Anna'), 'anna.mueller@dihag-gienanth.com', 'Umlaut');

@@ -345,7 +345,7 @@ function extractInvoiceDataFromItems(allItems) {
   // EIS-Rechnung (Gienanth, SAP-Formular mit Feldnummern (10) bis (34))
   } else if (_isEisInvoice(fullText)) {
     layoutWerke = ['EIS'];
-    result = { ...extractSeller(footerText, fullText), ...extractEis(fullText) };
+    result = { ...extractSeller(footerText, fullText), ...extractEis(fullText, _eisBestellblock(allItems)) };
     eigenesLayout = true;
   // ZAI-Rechnung (Zaigler, combit-Layout: Beleg-Nr./Pos. Bezeichnung Menge …)
   } else if (_isZaiInvoice(fullText)) {
@@ -1771,7 +1771,46 @@ const _EIS_FUSS = /^(?:DIHAG Gienanth GmbH\s*·|Handelsregister\s+Amtsgericht|IB
 const _EIS_SEITENKOPF = /^(?:Rechnung|Gutschrift|Lastschrift|Invoice|Credit\s+Memo|Credit\s+note|Down\s+payment\s+req\.?)\s+Nr\.?\s*(\d{6,10})\s+(?:vom|from)\s+(\d{2}\.\d{2}\.\d{4})/i;
 const _EIS_TITEL = /^(?:Rechnung|Gutschrift|Lastschrift|Invoice|Credit\s+Memo|Credit\s+note|Down|payment\s+req\.?|Anzahlung\w*|Schlussrechnung)$/i;
 
-function extractEis(fullText) {
+/**
+ * Bestellblock (10) bis (14) nach Spalten lesen. Im Fließtext lassen sich die Felder nicht sicher
+ * trennen: Eine umgebrochene Bestellnummer, „Ihr Zeichen“ und die Auftragsnummer stehen dort als
+ * lose Zahlen hintereinander (17.12.2026). Die Beschriftungen geben die linken Kanten vor.
+ * @returns {{bestellnummer, datum, kontakt, durchwahl, auftrag}|null} null = Beschriftungen fehlen
+ */
+function _eisBestellblock(items) {
+  const alle = items || [];
+  const l10 = alle.find(i => /^\(10\)/.test(i.text));
+  if (!l10) return null;
+  const seite = alle.filter(i => (i.page || 0) === (l10.page || 0));
+  const kante = re => { const i = seite.find(k => Math.abs(k.y - l10.y) < 3 && k.x > l10.x && re.test(k.text)); return i ? i.x - 3 : null; };
+  const kanten = [/^\(11\)/, /^(?:Datum|date)$/i, /^\(12\)/, /^\(13\)/, /^\(14\)/].map(kante);
+  if (kanten.some((k, i) => k === null || (i && k <= kanten[i - 1]))) return null;
+  // Nach unten begrenzt die nächste Beschriftungszeile „frei (20) unfrei (15) …“
+  const darunter = seite.filter(i => i.y < l10.y - 12 && /^\((?:15|19|20|21)\)|^(?:frei|free)\b/i.test(i.text)).map(i => i.y);
+  const unten = darunter.length ? Math.max(...darunter) + 3 : l10.y - 32;
+  const feld = n => {
+    const rechts = n + 1 < kanten.length ? kanten[n + 1] : Infinity;
+    const inhalt = seite.filter(i => i.x >= kanten[n] && i.x < rechts && i.y < l10.y - 3 && i.y > unten
+      && !/^(?:Auftragsnummer|order number)$/i.test(i.text.trim())).sort((a, b) => b.y - a.y || a.x - b.x);
+    let wert = '', vorher = null;
+    for (const i of inhalt) {
+      const t = i.text.trim();
+      if (!t) continue;
+      // Neue Zeile: Füllte die vorige ihre Spalte aus, hat SAP mitten im Wort umbrochen.
+      // Die Durchwahl (13) bekommt immer ein Leerzeichen, so bleibt sie lesbar.
+      const neu = vorher && vorher.y - i.y > 3;
+      const voll = neu && n !== 3 && (/[-\/+_.]$/.test(wert) || rechts + 3 - (vorher.x + (vorher.w || 0)) < 12);
+      const eng = vorher && !neu && i.x - (vorher.x + (vorher.w || 0)) < 2;
+      wert += (!wert || voll || eng ? '' : ' ') + t;
+      vorher = i;
+    }
+    return wert;
+  };
+  const [bestellnummer, datum, kontakt, durchwahl, auftrag] = kanten.map((_, n) => feld(n));
+  return { bestellnummer, datum, kontakt, durchwahl, auftrag };
+}
+
+function extractEis(fullText, spalten) {
   const z = fullText.split('\n').map(l => l.trim()).filter(Boolean);
   const r = {};
   const idx = (re, ab = 0) => { for (let i = ab; i < z.length; i++) if (re.test(z[i])) return i; return -1; };
@@ -1849,7 +1888,14 @@ function extractEis(fullText) {
   const i10 = idx(/^\(10\)\s*(?:Ihr Zeichen|your reference)/i);
   const i20 = idx(/^(?:frei|free)\s*\(20\)/i);
   let auftrag = '', bestelldatum = '';
-  if (i10 >= 0 && i20 > i10) {
+  if (spalten) {
+    if (spalten.bestellnummer) r.bestellnummer = spalten.bestellnummer;
+    if (/^[A-Za-zÄÖÜäöüß][^\d]*$/.test(spalten.kontakt)) r.verkaeufkontakt = spalten.kontakt;
+    if (/^[+(]?\d[\d\s()\/-]{4,}$/.test(spalten.durchwahl)) r.verkaeuftel = spalten.durchwahl;
+    if (/^\d{2}\.\d{2}\.\d{4}$/.test(spalten.datum)) bestelldatum = spalten.datum;
+    if (/^\d{3,10}$/.test(spalten.auftrag)) auftrag = spalten.auftrag;
+  } else if (i10 >= 0 && i20 > i10) {
+    // Ohne erkannte Spalten (Beschriftung fehlt oder falsch gelesen): aus dem Fließtext
     const block = z.slice(i10 + 1, i20).filter(l => !/^Auftragsnummer$/i.test(l));
     const erste = block[0] || '';
     // „Bestellnummer Nachname Vorname Durchwahl", die Durchwahl kann fehlen

@@ -568,10 +568,7 @@ const ANLAGE_GROSS = 1024 * 1024;
 const _anlageBilder = new WeakMap();   // bytes der Anlage -> Promise der gezeichneten Seiten
 
 function _anlagePdfLaden(bytes) {
-  // pdf.js übernimmt den Puffer, deshalb eine Kopie. Die Decoder für gescannte PDFs (JBIG2,
-  // Fax, JPEG 2000) liegen als eigene Dateien bei, ohne sie bliebe der Scan leer.
-  return pdfjsLib.getDocument({ data: bytes.slice(),
-    wasmUrl: new URL(`js/vendor/pdfjs-wasm-${pdfjsLib.version}/`, document.baseURI).href });
+  return pdfjsLib.getDocument({ data: bytes.slice() });   // pdf.js übernimmt den Puffer, deshalb eine Kopie
 }
 
 function _anlageBitmap(a) {

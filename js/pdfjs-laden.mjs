@@ -17,4 +17,7 @@ import './vendor/promise-withresolvers.mjs';
 import * as pdfjsLib from './vendor/pdf-6.4.299.min.mjs';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('./pdfjs-worker.mjs', import.meta.url).href;
-window.pdfjsLib = pdfjsLib;
+// Gescannte PDFs (Fax, JBIG2, JPEG 2000) entpackt pdf.js 6 mit eigenen Decoder-Dateien. Ohne sie
+// bleiben Vorschau und Texterkennung leer. Hier für alle Aufrufe gesetzt (17.12.2026).
+const wasmUrl = new URL(`./vendor/pdfjs-wasm-${pdfjsLib.version}/`, import.meta.url).href;
+window.pdfjsLib = { ...pdfjsLib, getDocument: optionen => pdfjsLib.getDocument({ wasmUrl, ...optionen }) };
