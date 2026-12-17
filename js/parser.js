@@ -1860,11 +1860,15 @@ function extractEis(fullText) {
       if (m[3]) r.verkaeuftel = m[3].trim();
     } else if (/^\S+$/.test(erste)) r.bestellnummer = erste;
     block.slice(1).forEach(l => {
-      const d = l.match(/^(\d{2}\.\d{2}\.\d{4})(?:\s+(\d+))?$/);
+      const d = l.match(/^(\d{2}\.\d{2}\.\d{4})((?:\s+\d+){0,2})$/);
       if (d && !bestelldatum) {
         bestelldatum = d[1];
-        // Englisches Formular: der Rest der Durchwahl rutscht hinter das Bestelldatum
-        if (d[2] && r.verkaeuftel && /\d$/.test(r.verkaeuftel)) r.verkaeuftel += ' ' + d[2];
+        for (const zahl of d[2].trim().split(/\s+/).filter(Boolean)) {
+          // Englisches Formular: der Rest der Durchwahl rutscht hinter das Bestelldatum. Nur ergänzen, wenn
+          // sie nach der Anlage 408 abbricht, sonst ist die Zahl die Auftragsnummer (Feld 14, 17.12.2026)
+          if (/408[\s\/-]*$/.test(r.verkaeuftel || '') && /^\d{1,3}$/.test(zahl)) r.verkaeuftel += ' ' + zahl;
+          else if (/^\d{3,10}$/.test(zahl) && !auftrag) auftrag = zahl;
+        }
       } else if (/^\d{3,10}$/.test(l) && !auftrag) auftrag = l;
     });
   }

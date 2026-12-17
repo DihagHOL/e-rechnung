@@ -178,6 +178,22 @@ gleich([r.rechnungsart, r.faelligkeitsdatum], ['381', undefined], 'Gutschrift oh
 gleich(/^Zahlungsbedingung: Gutschrift$/m.test(r.notiz), true, 'Zahlungshinweis für BR-CO-25');
 gleich(r.verkaeuftel, '(0) 6351 408 262', 'Durchwahl aus zwei Zeilen');
 
+// 5b) Auftragsnummer in der Zeile des Bestelldatums (17.12.2026): gehört nicht in die Telefonnummer
+const mitDatumszeile = (...zeilen) => ctx.eis(rechnung.replace(['4500012345 Muster Erika 06351/408-999', '09.07.2026', '30009999'].join(NL), zeilen.join(NL)));
+for (const [tel, nr] of [['06351/408-999', '6999'], ['06351/408-999', '30009999'], ['06351 408 999', '30009999'], ['06351/408-999', '999']]) {
+  const x = mitDatumszeile('4500012345 Muster Erika ' + tel, '09.07.2026 ' + nr);
+  gleich(x.verkaeuftel, tel, 'Durchwahl ohne Auftragsnummer ' + nr);
+  gleich(x.notiz.includes('Bestellung 4500012345 vom 09.07.2026, unsere Auftragsnummer ' + nr), true, 'Auftragsnummer im Hinweis ' + nr);
+}
+r = mitDatumszeile('4500012345 Muster Erika', '09.07.2026 6999');
+gleich(r.verkaeuftel, '+49 6351 408-0', 'ohne Durchwahl bleibt die Zentrale');
+gleich(r.notiz.includes('unsere Auftragsnummer 6999'), true, 'ohne Durchwahl: Auftragsnummer im Hinweis');
+r = mitDatumszeile('4500012345 Muster Erika (0) 6351 408', '09.07.2026 262 34000262');
+gleich(r.verkaeuftel, '(0) 6351 408 262', 'Rest der Durchwahl und Auftragsnummer in einer Zeile');
+gleich(r.notiz.includes('unsere Auftragsnummer 34000262'), true, 'beides in einer Zeile: Auftragsnummer im Hinweis');
+r = mitDatumszeile('4500012345 Muster Erika (0) 6351 408', '09.07.2026 6999');
+gleich(r.verkaeuftel, '(0) 6351 408', 'vierstellige Auftragsnummer ergänzt keine Durchwahl');
+
 // Kontakt-Mail und Umfang
 gleich(ctx.mail('Müller Anna'), 'anna.mueller@dihag-gienanth.com', 'Umlaut');
 gleich(ctx.mail('Mustermann Jörg'), 'joerg.mustermann@dihag-gienanth.com', 'ö');
