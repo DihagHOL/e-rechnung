@@ -16,7 +16,7 @@ Drittlandrechnungen sind vorbereitet und lassen sich umwandeln, eine Pflicht gib
 
 1. Das SAP-PDF (mit Text) in den Konverter laden. Daraus kommen die Rechnungsdaten.
 2. Unter „Anlagen" den eingescannten, unterschriebenen Beleg wählen. Die Beschreibung lautet bei Drittland „Unterschriebene Rechnung (Präferenzangaben)".
-3. Exportieren. Bei XRechnung steckt die Datei im XML, bei ZUGFeRD hängt sie als Datei am PDF und das XML nennt sie. Die lesbare PDF-Ansicht im Monitoring führt die Anlage unter „Referenzen" auf.
+3. Exportieren. Bei XRechnung steckt die Datei im XML, bei ZUGFeRD steht sie als Seite hinter der Rechnung und hängt zusätzlich als Datei am PDF, das XML nennt sie (Abschnitt „Anlagen im ZUGFeRD-PDF“). Die lesbare PDF-Ansicht im Monitoring führt die Anlage unter „Referenzen" auf.
 
 Lädt jemand einen Drittlandbeleg, erinnert der Konverter an die Anlage. Ohne Anlage fragt der Export nach. Ein eingescannter Beleg allein (ohne Text) taugt nicht als Datenquelle.
 
@@ -44,6 +44,16 @@ Schlussrechnungen ziehen die erhaltenen Anzahlungen ab: Der Block „payments re
 Die Auftragsnummer (14) steht auf manchen Belegen in derselben Zeile wie das Bestelldatum. Sie kommt in den Hinweis, nie in die Telefonnummer. An die Durchwahl wird nur eine ein- bis dreistellige Zahl angehängt, und nur wenn die Durchwahl nach „408“ abbricht (Stand 17.12.2026).
 
 Preise je 100 oder 1000 Stück rechnet der Konverter auf ein Stück um, so dass Menge mal Preis den gedruckten Gesamtpreis ergibt. Bei Zuschlägen (Metall- und Energieteuerung) gilt der Gesamtnettowert der Position. Bei einer Sammelrechnung ist das Lieferdatum das letzte Lieferscheindatum. Fehlt bei einer innergemeinschaftlichen Lieferung das Versanddatum (Lastschrift, Gutschrift), gilt das Belegdatum, weil EN 16931 dort ein Leistungsdatum verlangt.
+
+## Anlagen im ZUGFeRD-PDF
+
+Gilt für alle Werke und für manuelle Rechnungen (Stand 17.12.2026). Vorher hing die Anlage nur als Datei am PDF. Das zeigt Acrobat in der Leiste mit der Büroklammer, Browser und Mailvorschau zeigen es meist nicht.
+
+- Die Seiten der Anlagen stehen hinter der Rechnung, in der Reihenfolge der Liste. Fotos und Bilder werden auf eine A4-Seite eingepasst.
+- PDF-Seiten kommen unverändert hinein. Besteht das PDF so die PDF/A-Prüfung nicht, kommen die Seiten der Anlage als Bild mit 150 dpi hinein, die Rechnung behält ihr Layout. Das gilt auch für kopiergeschützte PDFs und Formulare.
+- PDFs über 1 MB kommen als Bild hinein, wenn sie dadurch kleiner werden. Die angehängte Datei behält die volle Qualität.
+- PDFs mit Kennwort und beschädigte Dateien lehnt das Formular beim Auswählen ab.
+- Das PDF wird um die Seiten größer. Ist es für den direkten Outlook-Entwurf zu groß (ab etwa 3 MB), entsteht wie bisher eine .eml-Datei.
 
 ## Kontakt-Mail des Rechnungsstellers
 

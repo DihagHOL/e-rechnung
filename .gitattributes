@@ -2,3 +2,4 @@
 js/vendor/tesseract/** binary
 js/vendor/tesseract/*.js -text
 js/vendor/tesseract/lang/* binary
+js/vendor/pdfjs-wasm-*/** binary

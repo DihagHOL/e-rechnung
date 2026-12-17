@@ -527,6 +527,11 @@ function setupAnlagen() {
       if (!mime) { showToast(`${f.name}: nur PDF, PNG oder JPG sind als Anlage erlaubt.`, 'error'); continue; }
       if (f.size > 10 * 1024 * 1024) { showToast(`${f.name} ist größer als 10 MB und zu groß für eine E-Rechnung.`, 'error'); continue; }
       const bytes = new Uint8Array(await f.arrayBuffer());
+      try { await _anlagePruefen({ mime, bytes }); } catch (e) {
+        console.warn('Anlage nicht lesbar:', f.name, e);
+        showToast(`${f.name} lässt sich nicht öffnen (kennwortgeschützt oder beschädigt). Bitte ohne Kennwort speichern und neu wählen.`, 'error');
+        continue;
+      }
       const drittland = _umfang(v('gesellschaft'), v('kaeufer-land')) === 'unterschrift';
       _anlagen.push({ name: f.name, mime, bytes, base64: _base64(bytes),
         beschreibung: drittland ? 'Unterschriebene Rechnung (Präferenzangaben)' : 'Anlage zur Rechnung' });
@@ -551,6 +556,102 @@ function _anlagenZeigen() {
     _anlagen.splice(+el.dataset.anlWeg, 1);
     _anlagenZeigen();
   }));
+}
+
+/* Anlagen als Seiten im ZUGFeRD-PDF (Denis, 17.12.2026)
+   Eine eingebettete Datei zeigt nur Acrobat in der Leiste mit der Büroklammer, Browser und
+   Mailvorschau meist gar nicht. Deshalb steht jede Anlage auch als Seite hinter der Rechnung.
+   PDF-Seiten kommen unverändert hinein. Als Bild kommen sie, wenn die Anlage sonst die
+   PDF/A-Prüfung nicht besteht oder wenn sie groß ist und als Bild kleiner wird (Mailgröße). */
+const ANLAGE_DPI = 150;
+const ANLAGE_GROSS = 1024 * 1024;
+const _anlageBilder = new WeakMap();   // bytes der Anlage -> Promise der gezeichneten Seiten
+
+function _anlagePdfLaden(bytes) {
+  // pdf.js übernimmt den Puffer, deshalb eine Kopie. Die Decoder für gescannte PDFs (JBIG2,
+  // Fax, JPEG 2000) liegen als eigene Dateien bei, ohne sie bliebe der Scan leer.
+  return pdfjsLib.getDocument({ data: bytes.slice(),
+    wasmUrl: new URL(`js/vendor/pdfjs-wasm-${pdfjsLib.version}/`, document.baseURI).href });
+}
+
+function _anlageBitmap(a) {
+  return createImageBitmap(new Blob([a.bytes], { type: a.mime }), { imageOrientation: 'from-image' });   // Handyfotos aufrecht
+}
+
+/** Wirft, wenn sich die Datei nicht öffnen lässt. */
+async function _anlagePruefen(a) {
+  if (a.mime !== 'application/pdf') { (await _anlageBitmap(a)).close(); return; }
+  const auftrag = _anlagePdfLaden(a.bytes);
+  try { await auftrag.promise; } finally { auftrag.destroy(); }
+}
+
+/** Leere weiße Zeichenfläche (JPEG kennt keine Durchsicht). */
+function _anlageFlaeche(breite, hoehe) {
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(breite));
+  canvas.height = Math.max(1, Math.round(hoehe));
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  return { canvas, ctx };
+}
+
+async function _anlageJpeg(canvas) {
+  const blob = await new Promise(fertig => canvas.toBlob(fertig, 'image/jpeg', 0.85));
+  if (!blob) throw new Error('Seite ließ sich nicht zeichnen');
+  return new Uint8Array(await blob.arrayBuffer());
+}
+
+/** Foto oder Bild: auf eine A4-Seite eingepasst, Querformat bei breiten Bildern. */
+async function _bildAlsSeiten(a) {
+  const bild = await _anlageBitmap(a);
+  const faktor = Math.min(1, 2000 / Math.max(bild.width, bild.height));
+  const { canvas, ctx } = _anlageFlaeche(bild.width * faktor, bild.height * faktor);
+  ctx.drawImage(bild, 0, 0, canvas.width, canvas.height);
+  const quer = bild.width > bild.height;
+  const [breite, hoehe] = quer ? [841.89, 595.28] : [595.28, 841.89];
+  const rand = 36;
+  // Kleine Bilder nicht aufblasen: höchstens 96 Bildpunkte je Zoll
+  const s = Math.min((breite - 2 * rand) / bild.width, (hoehe - 2 * rand) / bild.height, 0.75);
+  const w = bild.width * s, h = bild.height * s;
+  bild.close();
+  return [{ bytes: await _anlageJpeg(canvas), breite, hoehe, x: (breite - w) / 2, y: hoehe - rand - h, w, h }];
+}
+
+async function _pdfAlsSeiten(a) {
+  const auftrag = _anlagePdfLaden(a.bytes);
+  try {
+    const doc = await auftrag.promise;
+    const seiten = [];
+    for (let i = 1; i <= doc.numPages; i++) {
+      const seite = await doc.getPage(i);
+      const { width, height } = seite.getViewport({ scale: 1 });
+      const viewport = seite.getViewport({ scale: Math.min(ANLAGE_DPI / 72, 4000 / Math.max(width, height)) });
+      const { canvas, ctx } = _anlageFlaeche(viewport.width, viewport.height);
+      // intent print: zeichnet auch, wenn das Fenster gerade im Hintergrund liegt
+      await seite.render({ canvasContext: ctx, viewport, intent: 'print' }).promise;
+      seiten.push({ bytes: await _anlageJpeg(canvas), breite: width, hoehe: height, x: 0, y: 0, w: width, h: height });
+    }
+    return seiten;
+  } finally { auftrag.destroy(); }
+}
+
+/** Seiten der Anlagen für embedXMLIntoPDF (js/zugferd.js), in der Reihenfolge der Liste. */
+async function _anlagenSeiten(anlagen, nurBilder) {
+  const liste = [];
+  for (const a of anlagen) {
+    const istPdf = a.mime === 'application/pdf';
+    if (istPdf && !nurBilder && a.bytes.length <= ANLAGE_GROSS) { liste.push({ pdf: a.bytes }); continue; }
+    if (!_anlageBilder.has(a.bytes)) _anlageBilder.set(a.bytes, istPdf ? _pdfAlsSeiten(a) : _bildAlsSeiten(a));
+    let bilder;
+    try { bilder = await _anlageBilder.get(a.bytes); } catch (e) {
+      _anlageBilder.delete(a.bytes);
+      throw new Error(`Anlage ${a.name} lässt sich nicht anzeigen (${(e && e.message) || e})`);
+    }
+    const groesse = bilder.reduce((summe, b) => summe + b.bytes.length, 0);
+    liste.push(istPdf && !nurBilder && groesse >= a.bytes.length ? { pdf: a.bytes } : { bilder });
+  }
+  return liste;
 }
 
 function _base64(bytes) {
@@ -1269,7 +1370,7 @@ async function _exportErstellen(data, format, totals) {
 
     if (format === 'zugferd') {
       // Liegt genau diese Fassung schon im Monitoring, gibt es wieder die abgelegte Datei
-      const abgelegt = _zuletztAbgelegt.fassung === 'zugferd|' + xml && _zuletztAbgelegt.pdfBytes;
+      const abgelegt = _zuletztAbgelegt.fassung === _fassung('zugferd', xml, data) && _zuletztAbgelegt.pdfBytes;
       try {
         pdfBytes = abgelegt || await _buildZugferdPdf(data, totals, xml, ust);   // #6: eigenes PDF, im Notfall aus den Daten
       } catch (e) {
@@ -1308,6 +1409,11 @@ async function _ablegenUndHerunterladen(data, totals, xml, pdfBytes, format, ust
 // verschickt genau die abgelegte Datei (sonst bekäme der Kunde eine andere Datei als das Archiv).
 let _zuletztAbgelegt = { fassung: '', pdfBytes: null };
 
+/** Bei ZUGFeRD nennt das XML von der Anlage nur den Namen, deshalb zählt ihr Inhalt extra. */
+function _fassung(format, xml, data) {
+  return [format, xml].concat(format === 'zugferd' ? (data.anlagen || []).map(a => a.base64) : []).join('|');
+}
+
 /**
  * Rechnung im Monitoring ablegen (AR_<Werk>), dazu lesbares PDF und Prüfpfad. Läuft vor dem
  * Download und vor der Mail. Verlauf, Nummernkreis und gemerkte Rechnungsadresse folgen erst,
@@ -1318,7 +1424,7 @@ let _zuletztAbgelegt = { fassung: '', pdfBytes: null };
 async function _imMonitoringAblegen(data, totals, xml, pdfBytes, format, ust) {
   const { netTotal, vatTotal, grossTotal } = totals;
   const safeNr = sanitizeFilename(data.rechnungsnummer);
-  const fassung = format + '|' + xml;
+  const fassung = _fassung(format, xml, data);
   if (fassung === _zuletztAbgelegt.fassung) return null;
   // Für reine XRechnung zusätzlich ein lesbares PDF rendern → wird im Monitoring
   // als "_lesbar.pdf" mit abgelegt und verlinkt. Bei ZUGFeRD ist das PDF selbst
@@ -1424,7 +1530,7 @@ async function createInvoiceMail() {
     // USt-IdNr.-Bestätigung wie beim Export ins PDF. Liegt genau diese Fassung schon im Monitoring
     // (Export vorher), geht genau die abgelegte Datei an den Kunden.
     const ust = (typeof window.matchingVatCheck === 'function') ? window.matchingVatCheck(data.kaeufervat) : null;
-    const schonAbgelegt = _zuletztAbgelegt.fassung === 'zugferd|' + xml && _zuletztAbgelegt.pdfBytes;
+    const schonAbgelegt = _zuletztAbgelegt.fassung === _fassung('zugferd', xml, data) && _zuletztAbgelegt.pdfBytes;
     const pdfBytes = schonAbgelegt ? _zuletztAbgelegt.pdfBytes : await _buildZugferdPdf(data, totals, xml, ust);   // #6
     const attachments = [{ filename: `${safeNr}_zugferd.pdf`, mime: 'application/pdf', base64: bytesToBase64(pdfBytes) }];
 
@@ -1775,27 +1881,45 @@ async function _buildZugferdPdf(data, totals, xml, ust) {
       description: 'Qualifizierte USt-IdNr-Bestätigung (' + (ust.quelle || '') + ')',
     });
   }
-  for (const a of (data.anlagen || [])) {
-    extras.push({ bytes: a.bytes, filename: a.name, mimeType: a.mime, description: a.beschreibung || a.name });
-  }
-  const ausDaten = async () => {
+  // Anlagen: als Datei am PDF (das XML nennt sie) und als Seiten hinter der Rechnung
+  const anlagen = data.anlagen || [];
+  const dateien = extras.concat(anlagen.map(a => ({ bytes: a.bytes, filename: a.name, mimeType: a.mime, description: a.beschreibung || a.name })));
+  const einbetten = async (basis, nurBilder) => {
+    const seiten = anlagen.length ? await _anlagenSeiten(anlagen, nurBilder) : [];
+    const pdf = await embedXMLIntoPDF(basis, xml, 'zugferd', dateien, seiten);
+    // Der Prüfdienst nimmt 15 MB. Größere prüfen ohne die angehängten Dateien, die Seiten sind dieselben.
+    const pruefen = async () => _pdfaPruefen(anlagen.length && pdf.length > 14.5 * 1024 * 1024
+      ? await embedXMLIntoPDF(basis, xml, 'zugferd', extras, seiten) : pdf);
+    return { pdf, pruefen };
+  };
+  const versuch = async (basis, nurBilder) => {
+    try {
+      const { pdf, pruefen } = await einbetten(basis, nurBilder);
+      return { pdf, p: await pruefen() };
+    } catch (e) {
+      return { pdf: null, p: { konform: 'umwandlung', grund: (e && e.message) || String(e) } };
+    }
+  };
+  const ausDaten = async nurBilder => {
     if (typeof buildInvoicePdf !== 'function') throw new Error('PDF-Renderer nicht geladen (xml2pdf.js).');
-    return embedXMLIntoPDF(await buildInvoicePdf(_pdfDaten(data, totals)), xml, 'zugferd', extras);
+    const basis = await buildInvoicePdf(_pdfDaten(data, totals));
+    // Das PDF aus den Daten ist PDF/A, eine angehängte fremde PDF vielleicht nicht
+    if (!nurBilder && anlagen.some(a => a.mime === 'application/pdf')) {
+      const e = await versuch(basis, false);
+      if (e.p.konform === 'ok') return e.pdf;
+    }
+    return (await einbetten(basis, true)).pdf;
   };
   if (!uploadedPdfBytes || (document.getElementById('opt-render-pdf') || {}).checked) return ausDaten();
 
   // Original aus dem ERP: PDF/A-3b hängt am ERP-PDF. Fertige Datei mit veraPDF prüfen
   // (/api/pdfa). Lässt es sich nicht umwandeln oder prüfen, aus den Rechnungsdaten erzeugen,
   // damit beim Empfänger kein Formatfehler entsteht.
-  let pdf = null, p;
-  try {
-    pdf = await embedXMLIntoPDF(uploadedPdfBytes, xml, 'zugferd', extras);
-    p = await _pdfaPruefen(pdf);
-  } catch (e) {
-    p = { konform: 'umwandlung', grund: (e && e.message) || String(e) };
-  }
+  let { pdf, p } = await versuch(uploadedPdfBytes, false);
+  // Liegt es an einer Anlage, kommt nur sie als Bild. Die Rechnung behält ihr Layout.
+  if (anlagen.length && (p.konform === 'fehler' || p.konform === 'umwandlung')) ({ pdf, p } = await versuch(uploadedPdfBytes, true));
   if (p.konform === 'ok') return pdf;
-  const notfall = await ausDaten();
+  const notfall = await ausDaten(true);
   // Regel nennen (z. B. 6.2.11.4.1), damit sich der Grund ohne Entwicklerwerkzeuge nachvollziehen lässt
   const regeln = [...new Set((p.meldungen || []).map(m => (String((m && (m.klausel || m.clause)) || m).match(/\d+(?:\.\d+)+/) || [])[0]).filter(Boolean))];
   console.warn('PDF/A-Prüfung des Originals:', p.konform, p.grund || '', p.meldungen || []);

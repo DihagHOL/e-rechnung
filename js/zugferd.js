@@ -92,8 +92,10 @@ function _base64ToBytes(b64) {
 
 /* ── Main entry point ────────────────────────────────────────────────── */
 
-async function embedXMLIntoPDF(pdfBytes, xmlString, profile, extraAttachments) {
+async function embedXMLIntoPDF(pdfBytes, xmlString, profile, extraAttachments, anlagenSeiten) {
   const pdfDoc = await PDFLib.PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+  // Vor den PDF/A-Schritten, damit Schriften und Farben auch auf den Seiten der Anlagen stimmen
+  await _anlagenSeitenAnhaengen(pdfDoc, anlagenSeiten);
   const xmlBytes = new TextEncoder().encode(xmlString);
 
   const isZugferd = profile === 'zugferd';
@@ -150,6 +152,26 @@ async function embedXMLIntoPDF(pdfBytes, xmlString, profile, extraAttachments) {
   if (isZugferd) _setTrailerId(pdfDoc);   // PDF/A-3: Datei-ID im Trailer (ISO 19005 §6.1.3)
 
   return await pdfDoc.save();
+}
+
+/**
+ * Anlagen als sichtbare Seiten hinter die Rechnung stellen (js/app.js, _anlagenSeiten).
+ * seiten: [{ pdf: bytes }] übernimmt die Seiten unverändert, [{ bilder: [{ bytes, breite, hoehe,
+ * x, y, w, h }] }] legt je JPEG eine Seite an (Maße in Punkt). Verschlüsselte PDFs und Formulare
+ * wirft der erste Weg zurück: Ihr Inhalt ginge beim Kopieren verloren, sie kommen als Bild.
+ */
+async function _anlagenSeitenAnhaengen(pdfDoc, seiten) {
+  for (const s of (seiten || [])) {
+    if (s.pdf) {
+      const quelle = await PDFLib.PDFDocument.load(s.pdf, { updateMetadata: false });
+      if (quelle.catalog.has(PDFLib.PDFName.of('AcroForm'))) throw new Error('Anlage mit Formularfeldern');
+      for (const seite of await pdfDoc.copyPages(quelle, quelle.getPageIndices())) pdfDoc.addPage(seite);
+    }
+    for (const b of (s.bilder || [])) {
+      const bild = await pdfDoc.embedJpg(b.bytes);
+      pdfDoc.addPage([b.breite, b.hoehe]).drawImage(bild, { x: b.x, y: b.y, width: b.w, height: b.h });
+    }
+  }
 }
 
 /* ── PDF/A: Datei-ID im Trailer (§6.1.3) ─────────────────────────────── */
