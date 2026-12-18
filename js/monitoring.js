@@ -1134,12 +1134,41 @@ function _monBuildFilterOptions(libs) {
   if (buchung) buchung.insertAdjacentHTML('beforeend', '<option value="__klein">Kleinbetrag (bis 250 € brutto)</option>'
     + '<option value="__ausland">Lieferant im Ausland (bestätigt)</option>');
   _fillSelect('mon-f-status',  uniq(_monRecords.map(r => r.status)),     'Alle Verarbeitung');
-  // Bearbeitungsstatus: ohne Eintrag „Offen“
-  _fillSelect('mon-f-bstatus', uniq(_monRecords.map(r => r.bh && (r.bh.bstatus || 'Offen'))),   'Alle Status');
-  _fillSelect('mon-f-genehmigt', uniq(_monRecords.map(r => r.bh && r.bh.genehmigt)), 'Alle Genehmigt');
+  _monStatusFilterFuellen();
   // Filter der Bearbeitung nur zeigen, wenn ein Werk sie nutzt
   const bh = _monRecords.some(r => r.bh);
   ['mon-f-bstatus', 'mon-f-genehmigt'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = bh ? '' : 'none'; });
+}
+
+/**
+ * Auswahl der Filter „Status“ und „Genehmigt“: alle Werte, die der Dialog „Bearbeiten“ im Werk anbietet,
+ * dazu abweichende Werte, die schon an Rechnungen stehen. Bis 18.12.2026 standen hier nur vorhandene
+ * Werte, bei SCH im Testbetrieb also fast keine. Ohne Eintrag gilt eine Rechnung als „Offen“.
+ */
+function _monStatusAuswahl(recs, werk) {
+  const r = recs.filter(x => x.bh && (!werk || x.werk === werk));
+  const werke = Array.from(new Set(r.map(x => x.werk)));
+  const mit = (vorgabe, da) => {
+    const fest = Array.from(new Set(vorgabe));
+    return fest.concat(Array.from(new Set(da.filter(Boolean))).filter(v => !fest.includes(v)).sort((a, b) => a.localeCompare(b, 'de')));
+  };
+  return {
+    status: mit(typeof bhStatusWerte === 'function' ? werke.flatMap(w => bhStatusWerte(w)) : [], r.map(x => x.bh.bstatus || 'Offen')),
+    genehmigt: mit(typeof BH_GENEHMIGT !== 'undefined' && werke.length ? BH_GENEHMIGT : [], r.map(x => x.bh.genehmigt)),
+  };
+}
+
+let _monStatusWerk = null;          // Werk, für das die beiden Filter gefüllt sind
+function _monStatusFilterFuellen() {
+  const f = _monFilter;
+  _monStatusWerk = f.werk;
+  const a = _monStatusAuswahl(_monRecords, f.werk);
+  // Ein gesetzter Filter bleibt sichtbar, auch wenn das gewählte Werk den Wert nicht kennt
+  if (f.bstatus && !a.status.includes(f.bstatus)) a.status.push(f.bstatus);
+  if (f.genehmigt && !a.genehmigt.includes(f.genehmigt)) a.genehmigt.push(f.genehmigt);
+  _fillSelect('mon-f-bstatus', a.status, 'Alle Status');
+  _fillSelect('mon-f-genehmigt', a.genehmigt, 'Alle Genehmigt');
+  [['mon-f-bstatus', f.bstatus], ['mon-f-genehmigt', f.genehmigt]].forEach(([id, v]) => { const el = document.getElementById(id); if (el) el.value = v; });
 }
 
 function _fillSelect(id, values, allLabel) {
@@ -1152,6 +1181,7 @@ function _fillSelect(id, values, allLabel) {
 function _monApply() {
   const f = _monFilter;
   const q = f.q.trim().toLowerCase();
+  if (_monStatusWerk !== f.werk) _monStatusFilterFuellen();
   // Basis = alle Filter AUSSER dem Schnellfilter (flag). So zeigen die Kacheln die
   // Zahlen im aktuellen Filter-Umfang, ohne dass ein aktiver Schnellfilter sich
   // selbst auf 0 kürzt. Die Tabelle wird zusätzlich per flag eingeengt.
@@ -3110,7 +3140,7 @@ function _esc(s) {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { MON, _monSortiert, _monFelderAuswahl, _monOhneAuswahl, _monTag, _monRechnungsart, _monFetchLib, _monVorMonaten, _monWeiter, _monHinweis, _monFormatmangel, _monGeprueftMoeglich, _monSichtbareSpalten, _monFilter, _monMap, _monGroup, _monMailVorgaenge, _monMarkDupes, _monDublettenNummer, _monTitelEcht, _monNummerAusDatei, _monGleicherLieferant,
-    _monPartnerSicher, _monGoLive, _monGoLiveAusAdresse, _monVorGoLive, _monSchnitt, _monZeit, _monSortVal, _monMatchBase, _monMatchFlag, _monMitNeuenSpalten, _monLibErlaubt, _monIstMahnung,
+    _monPartnerSicher, _monStatusAuswahl, _monGoLive, _monGoLiveAusAdresse, _monVorGoLive, _monSchnitt, _monZeit, _monSortVal, _monMatchBase, _monMatchFlag, _monMitNeuenSpalten, _monLibErlaubt, _monIstMahnung,
     _monMarkierungAnwenden, _monKeineRechnung, _monPasstRichtung, _monMarkKnopf,
     _monLibsZumAktualisieren, _monDateienTauschen, _monBuchungText, _monPruefungOffen, _monBankKlaeren, _monVierAugen, _monPruefStand,
     _monErledigt, _monErledigtZelle, _monAlterText, _monZelle, _monGelesen, _monDatenKnopf, _monKonPill, _monBerichtDaten };

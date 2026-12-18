@@ -410,6 +410,9 @@ Werk · Richtung · Typ · Konformität · Buchung (mit „Kleinbetrag bis 250 �
 Status · Bearbeitung · Genehmigt · Datum von/bis · Freitextsuche (Nummer, Steller,
 Empfänger, USt-IdNr., Absendermail, Varialnummer, Kontierung, Bestellnummer, Notiz).
 
+„Status“ und „Genehmigt“ bieten alle Werte an, die der Dialog „Bearbeiten“ im gewählten Werk kennt,
+auch wenn noch keine Rechnung sie trägt (seit 18.12.2026). Ohne gewähltes Werk stehen dort die Werte aller Werke.
+
 Vor „Datum von/bis“ steht, welches Datum gilt: **Rechnungsdatum** (Standard) oder
 **Erstellt am**. Gefiltert wird nach dem Kalendertag in Deutschland.
 

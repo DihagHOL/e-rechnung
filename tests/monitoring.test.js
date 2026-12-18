@@ -620,5 +620,16 @@ ug.UG.versandAb = '2099-01-01';
 gleich([M._monMatchFlag(altRot, 'zurueck'), M._monMatchFlag(altRot, 'altoffen')], [true, false], 'vor dem Go-live zählt alles wie bisher');
 ug.UG.versandAb = versandAb;
 
+// 7) Filter „Status“ und „Genehmigt“: alle Werte des Werks, nicht nur die schon vergebenen
+Object.assign(global, { bhStatusWerte: B.bhStatusWerte, BH_GENEHMIGT: B.BH_GENEHMIGT });
+const bhRec = (werk, bstatus, genehmigt) => ({ werk, bh: { bstatus, genehmigt } });
+const bestand = [bhRec('SCH', '', ''), bhRec('SCH', 'Gesperrt', 'Abgelehnt'), bhRec('MEG', 'Alter Wert', 'Ja'), { werk: 'ZAI', bh: null }];
+gleich(M._monStatusAuswahl(bestand, 'SCH'), { status: B.bhStatusWerte('SCH'), genehmigt: B.BH_GENEHMIGT }, 'SCH: volle Liste wie im Dialog');
+gleich(['Offen', 'In Genehmigung', 'Gebucht', 'Gesperrt'].every(x => M._monStatusAuswahl(bestand, 'SCH').status.includes(x)), true, 'SCH: Statuswerte der alten Liste');
+gleich(M._monStatusAuswahl(bestand, 'MEG').status.slice(-1), ['Alter Wert'], 'abweichender Wert steht hinten');
+gleich([M._monStatusAuswahl(bestand, 'MEG').status.includes('Gesperrt'), M._monStatusAuswahl(bestand, '').status.includes('Gesperrt')], [false, true], 'nur Werte des gewählten Werks, ohne Werk alle');
+gleich(new Set(M._monStatusAuswahl(bestand, '').status).size, M._monStatusAuswahl(bestand, '').status.length, 'nichts doppelt');
+gleich(M._monStatusAuswahl(bestand, 'ZAI'), { status: [], genehmigt: [] }, 'Werk ohne Bearbeiten');
+
 console.log(`monitoring: ${n} Prüfungen grün`);
 })().catch(e => { console.error(e); process.exit(1); });
