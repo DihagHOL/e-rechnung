@@ -78,6 +78,7 @@ const GESELLSCHAFT = {
   LEG: 'Lintorfer Eisengießerei GmbH',
   EWA: 'Eisenwerk Arnstadt GmbH',
   HOL: 'DIHAG Holding GmbH',
+  MEG: 'Meuselwitz Guss Eisengießerei GmbH',
   DSO: 'Dihag Solutions GmbH',
 };
 

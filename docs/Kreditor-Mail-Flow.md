@@ -217,6 +217,22 @@ aktualisieren“:
    - AngefordertVon: `Eingangs-Flow`
 4. Speichern.
 
+**Start nach Datum (Go-live 1.1.2027):** Statt `an` oder `aus` steht im Schalter ein Ausdruck. Er
+prüft den Empfangstag der Mail in deutscher Zeit, Rechnungen von davor lösen also auch dann keine
+Mail aus, wenn der Flow sie später verarbeitet:
+```
+if(greaterOrEquals(int(convertFromUtc(coalesce(triggerOutputs()?['body/receivedDateTime'], utcNow()), 'W. Europe Standard Time', 'yyyyMMdd')), 20270101), 'an', 'aus')
+```
+Vorgesehen für WGC, SHB, ZAI, EIS, LEG, EWA, MEG und HOL (Stand 18.12.2026: vorbereitet, in den
+Flows steht noch `aus`). **SCH** bleibt bis zur Umschaltung aus, weil dort die alte Liste bucht.
+**DSO** bleibt aus, weil das Postfach in einem anderen Tenant liegt und die Outlook-Verbindung
+dort nicht senden kann. Beide stehen in `UG.versandOhne`, der 800k-Dialog öffnet die Mail dann in
+Outlook.
+
+Zwei Regeln gehören dazu: Geht die Antwort nur an eine noreply-Adresse, sendet der Flow nicht,
+die Zurückweisung bleibt im Monitoring offen. Und `Bedingung_2` läuft auch nach einem Fehler in
+`Bedingung_5` weiter, damit die Ablage nicht am Mailversand hängt.
+
 **Schalter zum Pausieren:** Direkt unter dem Trigger, vor der Schleife, eine Aktion
 „Verfassen“ mit dem Namen `Lieferantenmails` und der Eingabe `an`. In der Bedingung aus
 Schritt 1 eine zweite Zeile (Und): links als Ausdruck `outputs('Lieferantenmails')`,

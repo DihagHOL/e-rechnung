@@ -20,11 +20,11 @@
   <link rel="preload" as="script" href="js/vendor/tesseract/tesseract.min.js?v=000c27d9cd">
   <link rel="preload" as="script" href="js/ocr.js?v=ca1f1ec809">
   <link rel="preload" as="script" href="js/lieferant.js?v=067799fc83">
-  <link rel="preload" as="script" href="js/umsatzgrenze.js?v=3fc0aaa5a5">
+  <link rel="preload" as="script" href="js/umsatzgrenze.js?v=0c84509504">
   <link rel="preload" as="script" href="js/bearbeitung.js?v=dde2001453">
   <link rel="preload" as="script" href="js/rechnungsdaten.js?v=e5eec5ebb8">
   <link rel="preload" as="script" href="js/pruefbericht.js?v=8ebcea94b2">
-  <link rel="preload" as="script" href="js/monitoring.js?v=ffc0d7af49">
+  <link rel="preload" as="script" href="js/monitoring.js?v=e2fa8e8fd0">
   <link rel="preload" as="script" href="js/seite-monitoring.js?v=5831e85eeb">
   <link rel="stylesheet" href="css/style.css?v=5a640c5a7b">
   <style>
@@ -48,6 +48,7 @@
     .mon-tile.bad  { border-left-color:var(--danger); }
     .mon-tile.sum  { border-left-color:#7c3aed; }
     .mon-tile.klass { border-left-color:#0891b2; }
+    .mon-tile.alt { border-left-color:var(--gray-400); background:#f1f3f5; }
 
     .mon-toolbar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:10px; }
     .mon-search { position:relative; flex:1 1 240px; min-width:210px; }
@@ -99,6 +100,14 @@
     table.mon-table tbody tr.z td { background:#fafbfc; }
     table.mon-table tbody tr.mon-zeile { cursor:pointer; }
     table.mon-table tbody tr.mon-zeile:hover td, table.mon-table tbody tr.mon-zeile.offen td { background:#eef4fc; }
+    /* Vor dem Go-live eingegangen: grau, aber lesbar und bearbeitbar */
+    table.mon-table tbody tr.mon-zeile.alt td { background:#eceef1; color:var(--gray-600); }
+    table.mon-table tbody tr.mon-zeile.alt:hover td, table.mon-table tbody tr.mon-zeile.alt.offen td { background:#e0e4e9; }
+    table.mon-table tbody tr.mon-zeile.alt .pill, table.mon-table tbody tr.mon-zeile.alt .bh-pill { filter:grayscale(1); }
+    .mon-vorlive { font-size:10.5px; font-weight:600; color:var(--gray-600); white-space:nowrap; }
+    table.mon-table tr.mon-schnitt td { background:var(--primary); color:#fff; padding:7px 14px; border-bottom:none; }
+    .mon-schnitt div { position:sticky; left:14px; width:max-content; max-width:calc(var(--mon-wrap-breite, 1100px) - 28px); }
+    .mon-schnitt strong { margin-right:10px; }
     table.mon-table tbody tr.mon-zeile:focus-visible { outline:2px solid var(--primary); outline-offset:-2px; }
     /* erste Spalte bleibt beim waagerechten Scrollen stehen */
     table.mon-table thead th:first-child { left:0; z-index:3; }
@@ -519,11 +528,11 @@
 <script src="js/vendor/tesseract/tesseract.min.js?v=000c27d9cd"></script>
 <script src="js/ocr.js?v=ca1f1ec809"></script>
 <script src="js/lieferant.js?v=067799fc83"></script>
-<script src="js/umsatzgrenze.js?v=3fc0aaa5a5"></script>
+<script src="js/umsatzgrenze.js?v=0c84509504"></script>
 <script src="js/bearbeitung.js?v=dde2001453"></script>
 <script src="js/rechnungsdaten.js?v=e5eec5ebb8"></script>
 <script src="js/pruefbericht.js?v=8ebcea94b2"></script>
-<script src="js/monitoring.js?v=ffc0d7af49"></script>
+<script src="js/monitoring.js?v=e2fa8e8fd0"></script>
 
 <script src="js/seite-monitoring.js?v=5831e85eeb"></script>
 </body>

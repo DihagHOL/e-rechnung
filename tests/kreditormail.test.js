@@ -33,6 +33,7 @@ enthaelt(rot.html, 'Walzengießerei Coswig GmbH</div>', 'Firma im Kopf');
 gleich(/INFIELD/.test(rot.text + rot.html), false, 'Empfänger aus der Rechnung nicht im Gruß');
 gleich(/Mit freundlichen Grüßen\n/.test(kreditorMail({ richtung: 'Eingang', werk: 'XYZ', daten, kreditorAktion: { art: 'abweichung' } }).text), false, 'unbekanntes Werk ohne Namen');
 enthaelt(rot.html, '#B42318', 'rote Akzentfarbe');
+enthaelt(kreditorMail({ richtung: 'Eingang', werk: 'MEG', daten, kreditorAktion: { art: 'abweichung' } }).text, 'Mit freundlichen Grüßen\nMeuselwitz Guss Eisengießerei GmbH', 'Gruß MEG');
 enthaelt(kreditorMail({ richtung: 'Eingang', werk: 'HOL', daten, kreditorAktion: { art: 'abweichung' } }).text, 'Mit freundlichen Grüßen\nDIHAG Holding GmbH', 'Gruß HOL');
 
 // 1a) Empfänger: zuerst die Adresse aus der E-Rechnung (seit 07.12.2026 auch mit anderer Domain als

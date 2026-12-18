@@ -278,6 +278,7 @@ function _monStandZeigen() {
       `${_monRecords.length} Rechnung(en) (${_monDateien.length} Datei(en)) aus ${s.libs} Bibliothek(en) · Stand ${(s.zeit || new Date()).toLocaleString('de-DE')}`
       + (s.teil ? `, ${s.teil.werk} neu geladen ${s.teil.zeit.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr` : '')
       + (_monWeiter.size ? ` · geladen ab ${_monDate(_monAb)}, Dubletten nur in diesem Zeitraum` : '')
+      + (_monGoLiveProbe ? ` · Probeansicht mit Go-live ${_monDate(_monGoLiveProbe)}, nur Anzeige` : '')
       + (s.nurAusgang ? ' · Rolle Vertrieb: nur Ausgangsrechnungen' : '')
       + (s.fehlerLibs.length ? ` · nicht geladen: ${s.fehlerLibs.join(', ')}` : '')
       + (einstFehler ? ` · Spalten-Einstellungen nicht lesbar (${einstFehler}), es gelten die Standardspalten` : '')
@@ -1197,7 +1198,51 @@ function _monGemeinsam(r) {
   return typeof bhMitEinschaetzung === 'function' && typeof bhGemeinsamOeffnen === 'function' && bhMitEinschaetzung(r);
 }
 
+/* ── Go-live ────────────────────────────────────────────────────────── */
+// Schnitt am Tag, ab dem Mails an Lieferanten gehen (UG.versandAb): Was vorher eingegangen ist,
+// steht grau unter einer Trennlinie, bleibt bearbeitbar und zählt nicht mehr in den Kacheln.
+// Was davon noch offen ist, zeigt eine eigene Kachel. Vor dem Tag ändert sich nichts.
+// monitoring.html?golive=JJJJ-MM-TT zeigt die Ansicht mit einem anderen Tag, nur zur Ansicht.
+let _monGoLiveProbe = typeof location !== 'undefined' ? _monGoLiveAusAdresse(location.search) : '';
+
+function _monGoLiveAusAdresse(suche) {
+  const tag = new URLSearchParams(suche || '').get('golive') || '';
+  return /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(tag) ? tag : '';
+}
+
+/** Tag des Go-lives (JJJJ-MM-TT), '' solange er noch nicht erreicht ist. */
+function _monGoLive(heute) {
+  if (_monGoLiveProbe) return _monGoLiveProbe;
+  return typeof UG !== 'undefined' && ugVersandAktiv(heute) ? UG.versandAb : '';
+}
+
+/** Vor dem Go-live eingegangen? Es zählt der Tag des Eingangs in Deutschland, nicht das Rechnungsdatum. */
+function _monVorGoLive(r, ab = _monGoLive()) {
+  return !!ab && r.richtung === 'Eingang' && !!r.erstellt && _monTag(r.erstellt).slice(0, 10) < ab;
+}
+
+/**
+ * Zeile, über der die Trennlinie steht, -1 = keine. Nur bei Sortierung nach „Erstellt am“:
+ * Neueste zuerst = erste Zeile vor dem Go-live, Älteste zuerst = erste Zeile seit dem Go-live.
+ */
+function _monSchnitt(rows, sort, ab = _monGoLive()) {
+  if (!ab || sort.key !== 'erstellt' || !rows.some(r => r.richtung === 'Eingang')) return -1;
+  return rows.findIndex(r => !!r.erstellt && (_monTag(r.erstellt).slice(0, 10) < ab) === (sort.dir < 0));
+}
+
+// Diese Kacheln beginnen mit dem Go-live bei null
+const MON_AB_GOLIVE = ['fehler', 'dublette', 'manuell', 'rueckfrage', 'zurueck', 'umsatz'];
+// Daran ist vor dem Go-live noch etwas zu tun (lässt sich erledigen und verschwindet dann)
+const MON_ALT_OFFEN = ['manuell', 'rueckfrage', 'zurueck', 'umsatz'];
+
 function _monMatchFlag(r, flag) {
+  if (flag === 'altoffen') {
+    return _monVorGoLive(r) && ((!_monKeineRechnung(r) && _monPruefungOffen(r)) || MON_ALT_OFFEN.some(x => _monFlagTrifft(r, x)));
+  }
+  return !(MON_AB_GOLIVE.includes(flag) && _monVorGoLive(r)) && _monFlagTrifft(r, flag);
+}
+
+function _monFlagTrifft(r, flag) {
   switch (flag) {
     case 'fehler':     return !_monKeineRechnung(r) && (r.status === 'Fehler' || /^rot/i.test(r.konform || '') || !!r.fehler || _monPruefungOffen(r));
     case 'dublette':   return !!r.dublette;
@@ -1257,7 +1302,7 @@ function _monRenderKpis(rows) {
   const eingang = rows.filter(r => r.richtung === 'Eingang').length;
   const ausgang = rows.filter(r => r.richtung === 'Ausgang').length;
   const fehler = rows.filter(r => _monMatchFlag(r, 'fehler')).length;
-  const dubletten = rows.filter(r => r.dublette).length;
+  const dubletten = rows.filter(r => _monMatchFlag(r, 'dublette')).length;
   // Prüfschritt-Warteschlangen (UStAE/GoBD): manuelle Prüfung, Rückfrage, Zurückweisung.
   const manuell    = rows.filter(r => _monMatchFlag(r, 'manuell')).length;
   const rueckfrage = rows.filter(r => _monMatchFlag(r, 'rueckfrage')).length;
@@ -1291,6 +1336,8 @@ function _monRenderKpis(rows) {
     { id: 'flag:rueckfrage', label: 'Rückfrage offen',       val: rueckfrage, cls: rueckfrage ? 'bad' : '' },
     { id: 'flag:zurueck',    label: 'Zurückweisung offen',   val: zurueck,    cls: zurueck ? 'bad' : '' },
     { id: 'flag:umsatz',     label: '800k-Einschätzung offen', val: umsatz,   cls: umsatz ? 'warn' : '' },
+    ...(_monRecords.some(r => _monVorGoLive(r)) ? [{ id: 'flag:altoffen', label: 'Vor Go-live noch offen',
+      val: rows.filter(r => _monMatchFlag(r, 'altoffen')).length, cls: 'alt' }] : []),
     ...(_monRecords.some(r => r.mahnung) ? [{ id: 'flag:mahnung', label: 'Mahnungen (keine Rechnung)', val: mahnungen, cls: '' }] : []),
     ...(_monRecords.some(r => r.info) ? [{ id: 'flag:info', label: 'Informationen und Avise (keine Rechnung)', val: infos, cls: '' }] : []),
     ...(_monRecords.some(r => r.bh) ? [{ id: 'flag:genehmigung', label: 'In Genehmigung', val: genehmigung, cls: genehmigung ? 'warn' : '' }] : []),
@@ -1850,13 +1897,21 @@ function _monRenderTable(rows) {
   _monRenderKopf(spalten);
   const jeWerk = new Map();
   const sicht = rows.slice(0, _monZeigen);
+  const goLive = _monGoLive();
+  const schnitt = _monSchnitt(sicht, _monSort, goLive);
   const body = sicht.map((r, idx) => {
     if (!jeWerk.has(r.werk)) jeWerk.set(r.werk, _monWerkSpalten(r.werk));
     const ids = jeWerk.get(r.werk);
     const offen = _monOffen.has(_monKey(r));
     const zellen = spalten.map(sp => ids.has(sp.id) ? _monZelle(sp.id, r, idx) : '<td></td>');
+    const alt = _monVorGoLive(r, goLive);
+    if (alt) {
+      const i = Math.max(spalten.findIndex(sp => sp.id === 'erstellt' && ids.has(sp.id)), spalten.findIndex(sp => sp.id === 'datum' && ids.has(sp.id) && !ids.has('erstellt')));
+      if (i >= 0) zellen[i] = zellen[i].replace(/<[/]td>$/, '<div class="mon-vorlive">vor Go-live</div></td>');
+    }
     if (zellen.length) zellen[0] = zellen[0].replace(/^<td([^>]*)>/, '<td$1><span class="mon-auf" aria-hidden="true"></span>');
-    return `<tr class="mon-zeile${idx % 2 ? ' z' : ''}${offen ? ' offen' : ''}" data-zeile="${idx}" tabindex="0" aria-expanded="${offen}">`
+    return (idx === schnitt ? _monSchnittZeile(goLive, spalten.length + 1) : '')
+      + `<tr class="mon-zeile${idx % 2 ? ' z' : ''}${alt ? ' alt' : ''}${offen ? ' offen' : ''}" data-zeile="${idx}" tabindex="0" aria-expanded="${offen}">`
       + zellen.join('') + '<td class="mon-fueller"></td></tr>'
       + (offen ? _monDetailZeile(r, idx, spalten.length + 1) : '');
   }).join('');
@@ -1875,6 +1930,12 @@ function _monRenderTable(rows) {
               : `${rows.length} von ${_monRecords.length} angezeigt`)
     + (_monLaedt ? ' · lädt…' : '');
   _monNachTabelle(sicht);
+}
+
+function _monSchnittZeile(goLive, breite) {
+  const text = _monSort.dir < 0 ? 'Ab hier Eingang vor dem Go-live: grau, weiter bearbeitbar, keine automatischen Mails'
+    : 'Ab hier Eingang seit dem Go-live';
+  return `<tr class="mon-schnitt"><td colspan="${breite}"><div><strong>Go-live ${_esc(_monDate(goLive))}</strong>${_esc(text)}</div></td></tr>`;
 }
 
 /* ── Ansicht: Details, Dichte, Vollbild, Scrollen ───────────────────── */
@@ -1961,7 +2022,7 @@ function _monDetail(r, idx) {
     : _monGelesen(r) ? 'aus der PDF gelesen, noch nicht geprüft' : '';
   return `<div class="mon-det">`
     + block('Rechnung', [['Nummer', t(r.nummer) + (r.nummerAusDatei && r.nummer ? ' (aus dem Dateinamen)' : '')], ['Datum', t(_monDate(r.datum))],
-        ['Erstellt am', t(_monZeit(r.erstellt))], ['Fällig am', t(_monDate(r.faelligkeit))],
+        ['Erstellt am', t(_monZeit(r.erstellt)) + (_monVorGoLive(r) ? ' (vor dem Go-live)' : '')], ['Fällig am', t(_monDate(r.faelligkeit))],
         ['Werk', t(r.werk)], ['Richtung', t(r.richtung)], ['Typ', t(_monKlass(r))], ['Rechnungsart', r.info ? (r.avis ? 'Zahlungsavis' : 'Information') + ' (keine Rechnung)' : r.mahnung ? 'Mahnung (keine Rechnung)' : t(_monRechnungsart(r.art))],
         ['In derselben Mail', r.mailRechnungen ? t('Rechnung ' + r.mailRechnungen.join(', ')) : ''],
         ['Rechnungsdaten', t(datenText)]])
@@ -2833,7 +2894,7 @@ function _monRenderChips() {
   const KONF = { gr: 'grün', gel: 'gelb', rot: 'rot', sonst: 'keine E-Rechnung' };
   const FLAG = { offen: 'Offen', fehler: 'Fehler / rot', dublette: 'Dubletten',
                  manuell: 'Vier-Augen offen', rueckfrage: 'Rückfrage offen', zurueck: 'Zurückweisung offen',
-                 umsatz: '800k-Einschätzung offen', genehmigung: 'In Genehmigung', mahnung: 'Mahnungen', info: 'Informationen' };
+                 umsatz: '800k-Einschätzung offen', altoffen: 'Vor Go-live noch offen', genehmigung: 'In Genehmigung', mahnung: 'Mahnungen', info: 'Informationen' };
   const deDate = s => s.split('-').reverse().join('.');
   const chips = [];
   if (f.werk)     chips.push(['werk', 'Werk: ' + f.werk]);
@@ -3049,7 +3110,7 @@ function _esc(s) {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { MON, _monSortiert, _monFelderAuswahl, _monOhneAuswahl, _monTag, _monRechnungsart, _monFetchLib, _monVorMonaten, _monWeiter, _monHinweis, _monFormatmangel, _monGeprueftMoeglich, _monSichtbareSpalten, _monFilter, _monMap, _monGroup, _monMailVorgaenge, _monMarkDupes, _monDublettenNummer, _monTitelEcht, _monNummerAusDatei, _monGleicherLieferant,
-    _monPartnerSicher, _monZeit, _monSortVal, _monMatchBase, _monMatchFlag, _monMitNeuenSpalten, _monLibErlaubt, _monIstMahnung,
+    _monPartnerSicher, _monGoLive, _monGoLiveAusAdresse, _monVorGoLive, _monSchnitt, _monZeit, _monSortVal, _monMatchBase, _monMatchFlag, _monMitNeuenSpalten, _monLibErlaubt, _monIstMahnung,
     _monMarkierungAnwenden, _monKeineRechnung, _monPasstRichtung, _monMarkKnopf,
     _monLibsZumAktualisieren, _monDateienTauschen, _monBuchungText, _monPruefungOffen, _monBankKlaeren, _monVierAugen, _monPruefStand,
     _monErledigt, _monErledigtZelle, _monAlterText, _monZelle, _monGelesen, _monDatenKnopf, _monKonPill, _monBerichtDaten };

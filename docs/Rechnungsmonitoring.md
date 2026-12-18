@@ -368,6 +368,23 @@ Tooltip nennt den gespeicherten Wert.
 - Beim Scrollen lädt die Tabelle die nächsten 200 Zeilen von selbst nach, der Knopf
   „Weitere anzeigen“ bleibt als Rückfall. Ein Pfeil unten rechts springt zum Anfang.
 
+## Go-live am 1.1.2027
+
+Ab dem Tag, an dem Mails an Lieferanten gehen (`UG.versandAb` in js/umsatzgrenze.js), trennt das
+Monitoring den Eingang in davor und danach. Es zählt der Tag, an dem die Rechnung eingegangen
+ist („Erstellt am“, deutsche Zeit), nicht das Rechnungsdatum.
+
+- Eingang vor dem Go-live steht **grau** mit dem Zusatz „vor Go-live“. Er bleibt bearbeitbar,
+  Fälligkeiten und Genehmigungen laufen weiter. Ausgangsrechnungen ändern sich nicht.
+- Bei Sortierung nach „Erstellt am“ steht eine **Trennlinie** mit dem Datum dazwischen.
+- Fehler / rot, Dubletten, Vier-Augen, Rückfrage, Zurückweisung und 800k-Einschätzung zählen nur
+  noch den Eingang seit dem Go-live. Was davor offen geblieben ist (Vier-Augen, Rückfrage,
+  Zurückweisung, 800k, Prüfung nicht gelaufen), zählt die Kachel **„Vor Go-live noch offen“**.
+  „In Genehmigung“, Mahnungen und Informationen zählen weiter alles.
+
+Vor dem 1.1.2027 ändert sich nichts. `monitoring.html?golive=JJJJ-MM-TT` zeigt die Ansicht schon
+vorher mit einem beliebigen Tag, nur zur Ansicht. Die Zeile unter dem Titel sagt es dazu.
+
 ## KPI-Kacheln
 
 Rechnungen gesamt · Eingang · Ausgang · **Fehler / rot** ·

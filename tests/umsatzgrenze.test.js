@@ -107,7 +107,12 @@ for (const art of ['ueber-ruecksendung', 'bis-akzeptanz', 'ueber-ankuendigen', '
   // Versand an Lieferanten erst ab UG.versandAb (Denis: erst ab 1.1.)
   ok(ug.UG.versandAb === '2027-01-01' && !ug.ugVersandAktiv('2026-12-31') && ug.ugVersandAktiv('2027-01-01'), 'Versandstart 1.1.2027');
   ug._ug.mailListId = 'L-Mails';
-  ok(ug.ugKannSenden({ werk: 'DSO' }) === ug.ugVersandAktiv(), 'Dialog bietet Senden erst ab dem Versandstart an');
+  ok(ug.ugKannSenden({ werk: 'WGC' }) === ug.ugVersandAktiv(), 'Dialog bietet Senden erst ab dem Versandstart an');
+  const start = ug.UG.versandAb;
+  ug.UG.versandAb = '2026-01-01';
+  ok(['WGC', 'SHB', 'ZAI', 'EIS', 'LEG', 'EWA', 'MEG', 'HOL'].every(werk => ug.ugKannSenden({ werk })) && !ug.ugKannSenden({ werk: 'SCH' }) && !ug.ugKannSenden({ werk: 'DSO' }),
+    'nach dem Start senden acht Werke, SCH und DSO über Outlook');
+  ug.UG.versandAb = start;
   delete ug._ug.mailListId;
   ok(ug.ugInformiert(klein) === '', 'Kleinbetrag braucht keine Info');
   ok(ug.ugInformiert(pdf('RE-5', { formatmangel: false })) === '', 'E-Rechnung braucht keine Info');

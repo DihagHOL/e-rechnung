@@ -589,5 +589,36 @@ gleich(M._monVorMonaten('2026-11-05T12:00:00Z', 6), '2026-05-05', 'sechs Monate 
 gleich(['380', '381', ' 325 ', '380 - Rechnung', '999', '', null].map(M._monRechnungsart),
   ['380 - Rechnung', '381 - Gutschrift', '325 - Proformarechnung', '380 - Rechnung', '999', '', ''], 'Rechnungsart mit Bezeichnung');
 
+// 6) Go-live am 1.1.2027: Eingang davor ist grau, die offenen Punkte zählen in einer eigenen Kachel
+Object.assign(global, { UG: ug.UG, ugVersandAktiv: ug.ugVersandAktiv });
+gleich([M._monGoLive('2026-12-31'), M._monGoLive('2027-01-01'), M._monGoLive('2027-03-01')], ['', '2027-01-01', '2027-01-01'], 'Schnitt erst ab dem Tag');
+gleich(['?golive=2026-12-15', '?golive=vorschau', '?golive=<b>', ''].map(M._monGoLiveAusAdresse), ['2026-12-15', '', '', ''], 'Probeansicht nur mit Datum');
+const ab = '2027-01-01';
+const ein = (erstellt, extra) => Object.assign({ richtung: 'Eingang', erstellt, datum: '2026-12-01', konform: '', status: '', fehler: '', buchung: '' }, extra);
+gleich(M._monVorGoLive(ein('2026-12-31T22:59:00Z'), ab), true, '31.12. 23:59 Uhr in Deutschland');
+gleich(M._monVorGoLive(ein('2026-12-31T23:00:00Z'), ab), false, '1.1. 00:00 Uhr in Deutschland');
+gleich(M._monVorGoLive(ein('2026-12-01T10:00:00Z'), ''), false, 'vor dem Go-live ist nichts grau');
+gleich(M._monVorGoLive(ein('2026-12-01T10:00:00Z', { richtung: 'Ausgang' }), ab), false, 'Ausgang bleibt, wie er ist');
+gleich(M._monVorGoLive(ein(''), ab), false, 'ohne Erstelldatum nicht grau');
+const reihe = [ein('2027-01-03T10:00:00Z'), ein('2027-01-01T10:00:00Z'), ein('2026-12-31T10:00:00Z'), ein('2026-12-30T10:00:00Z')];
+const neueste = { key: 'erstellt', dir: -1 };
+gleich(M._monSchnitt(reihe, neueste, ab), 2, 'Linie über der ersten alten Zeile');
+gleich(M._monSchnitt(reihe.slice().reverse(), { key: 'erstellt', dir: 1 }, ab), 2, 'Älteste zuerst: Linie über der ersten neuen Zeile');
+gleich(M._monSchnitt(reihe.slice(2), neueste, ab), 0, 'am ersten Tag nur Altes: Linie ganz oben');
+gleich([M._monSchnitt(reihe.slice(0, 2), neueste, ab), M._monSchnitt(reihe, { key: 'brutto', dir: -1 }, ab), M._monSchnitt(reihe, neueste, ''),
+  M._monSchnitt(reihe.map(r => Object.assign({}, r, { richtung: 'Ausgang' })), neueste, ab)], [-1, -1, -1, -1], 'sonst keine Linie');
+// Kacheln: Der Schnitt gilt heute noch nicht, deshalb hier mit einem Versandstart in der Vergangenheit
+const versandAb = ug.UG.versandAb;
+ug.UG.versandAb = '2026-01-01';
+const altRot = ein('2025-12-30T10:00:00Z', { konform: 'Rot - Fehler', buchung: 'Zurückgewiesen', dublette: true });
+const neuRot = Object.assign({}, altRot, { erstellt: '2026-01-02T10:00:00Z' });
+gleich(['fehler', 'zurueck', 'dublette', 'altoffen'].map(x => M._monMatchFlag(altRot, x)), [false, false, false, true], 'alte Zurückweisung nur in „Vor Go-live noch offen“');
+gleich(['fehler', 'zurueck', 'dublette', 'altoffen'].map(x => M._monMatchFlag(neuRot, x)), [true, true, true, false], 'neue Zurückweisung zählt normal');
+gleich(M._monMatchFlag(ein('2025-12-30T10:00:00Z', { konform: 'Gruen', buchung: 'Automatik' }), 'altoffen'), false, 'alte grüne Rechnung ist nicht offen');
+gleich(M._monMatchFlag(ein('2025-12-30T10:00:00Z', { mahnung: true }), 'mahnung'), true, 'Mahnungen zählen weiter alle');
+ug.UG.versandAb = '2099-01-01';
+gleich([M._monMatchFlag(altRot, 'zurueck'), M._monMatchFlag(altRot, 'altoffen')], [true, false], 'vor dem Go-live zählt alles wie bisher');
+ug.UG.versandAb = versandAb;
+
 console.log(`monitoring: ${n} Prüfungen grün`);
 })().catch(e => { console.error(e); process.exit(1); });

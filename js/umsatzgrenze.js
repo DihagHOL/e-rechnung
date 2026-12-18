@@ -35,6 +35,9 @@ const UG = {
   // 17.11.2026: erst ab 1.1.). Vorher legt der Dialog keine Mailaufträge an, sonst gingen sie
   // beim Einschalten des Flows auf einen Schlag raus, mit dem Text von 2026.
   versandAb: '2027-01-01',
+  // Werke ohne Versand aus dem Werks-Postfach, hier öffnet der Dialog die Mail in Outlook:
+  // SCH bucht bis zur Umschaltung in der alten Liste, das Postfach von DSO liegt in einem anderen Tenant.
+  versandOhne: ['SCH', 'DSO'],
   // Alle Werke schreiben in dieselbe Registerdatei. Haben zwei zugleich gespeichert, versucht es
   // das Monitoring mit wachsender, zufälliger Pause (ms) neu.
   konfliktVersuche: 6,
@@ -837,7 +840,8 @@ function ugMailsFuer(r) {
 
 /** Kann der Dialog aus dem Werks-Postfach senden? (Liste vorhanden, echtes Werk) */
 function ugKannSenden(r) {
-  return ugVersandAktiv() && !!_ug.mailListId && /^[A-Z]{2,4}$/.test(String(r.werk || ''));
+  const werk = String(r.werk || '');
+  return ugVersandAktiv() && !!_ug.mailListId && /^[A-Z]{2,4}$/.test(werk) && !UG.versandOhne.includes(werk);
 }
 
 /** Mailauftrag anlegen. Der Flow „Kreditor-Mail senden“ verschickt ihn und setzt den Status. */
@@ -1072,7 +1076,7 @@ function _ugRender() {
         <label class="ug-lbl">Mailtext<textarea id="ug-text" rows="11"></textarea></label>
       </div>
       <p class="ug-hinweis">Kleinbetragsrechnungen bis 250 € brutto und Rechnungen von Kleinunternehmern (§ 19 UStG) sind ausgenommen, dafür ist keine Mail nötig.</p>
-      ${ugVersandAktiv() ? '' : `<p class="ug-hinweis ug-versandstart">Der Versand aus dem Werks-Postfach startet am ${_esc(_monDate(UG.versandAb))}. Bis dahin die Einschätzung speichern oder die Mail selbst in Outlook öffnen.</p>`}
+      ${ugVersandAktiv() || UG.versandOhne.includes(a.r.werk) ? '' : `<p class="ug-hinweis ug-versandstart">Der Versand aus dem Werks-Postfach startet am ${_esc(_monDate(UG.versandAb))}. Bis dahin die Einschätzung speichern oder die Mail selbst in Outlook öffnen.</p>`}
       <p class="ug-meldung" id="ug-meldung" role="status"></p>
       <div class="ug-aktionen">
         <button type="button" class="ug-sek" data-ug-kopie disabled>Text kopieren</button>
