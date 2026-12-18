@@ -586,16 +586,45 @@ function _ugWer(am) {
 }
 
 /**
+ * Passt der Klick noch zum neuesten Stand? Bis 18.12.2026 ersetzte ein Klick auf einer älteren Ansicht
+ * den Vermerk einer anderen Person: Aus zwei Prüfungen im Vier-Augen-Prinzip wurde eine.
+ * @param zu       Angaben an der Rechnung nach dem neuesten Stand
+ * @param gesehen  der Vermerk, den die Ansicht beim Klick zeigte, oder null
+ */
+function _ugVermerkPruefen(zu, feld, wert, gesehen, wer) {
+  if (feld === 'daten') return;                        // geänderte Felder: der letzte Stand gilt
+  const da = zu[feld] || null;
+  const stand = 'Die Anzeige ist jetzt auf dem neuesten Stand.';
+  if (da && da.am !== (gesehen && gesehen.am)) {
+    const t = new Date(da.am);
+    const wann = isNaN(t) ? '' : ` am ${t.toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })} Uhr`;
+    throw new Error(`${da.vonName || da.von || 'Jemand'} hat diese Rechnung${wann} schon ${/^geprueft/.test(feld) ? 'geprüft' : 'bearbeitet'}. Der Vermerk bleibt stehen. ${stand}`);
+  }
+  if (feld === 'geprueft' && !wert && zu.geprueft2) {
+    throw new Error(`Inzwischen gibt es eine zweite Prüfung. Bitte zuerst die zweite Prüfung zurücknehmen. ${stand}`);
+  }
+  if (feld === 'geprueft2' && wert) {
+    if (!zu.geprueft) throw new Error(`Die erste Prüfung wurde inzwischen zurückgenommen. ${stand}`);
+    if (String(zu.geprueft.von || '').toLowerCase() === String(wer.von || '').toLowerCase()) {
+      throw new Error('Die zweite Prüfung muss eine andere Person machen als die erste.');
+    }
+  }
+}
+
+/**
  * Angabe an einer Rechnung setzen oder mit wert null zurücknehmen: 'klein' (Kleinbetrag
  * bestätigt, wert { betrag }), 'geprueft' und 'geprueft2' (erste und zweite Prüfung, wert {}),
  * 'rueckfrageGestellt' oder 'zurueckweisungGesendet' (wert {}). Wer und wann kommt dazu. Ein
- * Eintrag ohne Angaben fällt aus dem Register.
+ * Eintrag ohne Angaben fällt aus dem Register. Hat inzwischen jemand anders denselben Vermerk
+ * gesetzt, bleibt er stehen und der Klick endet mit einer Meldung (_ugVermerkPruefen).
  */
 async function ugRechnungSetzen(r, feld, wert) {
   const key = ugRechnungKey(r);
   const wer = _ugWer(new Date().toISOString());
+  const gesehen = (_ug.daten.rechnungen[key] || {})[feld] || null;
   const neu = await _ugSchreiben(d => {
     const zu = Object.assign({}, d.rechnungen[key]);
+    _ugVermerkPruefen(zu, feld, wert, gesehen, wer);
     if (wert) zu[feld] = Object.assign({}, wert, wer); else delete zu[feld];
     const rechnungen = Object.assign({}, d.rechnungen, { [key]: zu });
     if (!Object.keys(zu).length) delete rechnungen[key];

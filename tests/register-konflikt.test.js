@@ -66,6 +66,34 @@ function sharepoint(fremd) {
   await ug.ugRechnungSetzen(r, 'geprueft', {});
   ok(s.puts === 1, 'nach einem Fehler hängt die Reihe nicht');
 
+  // 4b) Vermerk einer anderen Person, den die eigene Seite noch nicht kennt, bleibt stehen. Anlass 18.12.2026:
+  // Die zweite Person klickte auf einer alten Ansicht „Als geprüft markieren“ und ersetzte die erste Prüfung.
+  const person = x => { global.getAuthUser = () => ({ username: x + '@example.org', name: x }); };
+  const vermerk = (x, am) => ({ am: am || '2026-12-18T08:35:39.297Z', von: x + '@example.org', vonName: x });
+  const versuch = async (feld, wert) => { try { await ug.ugRechnungSetzen(r, feld, wert); return ''; } catch (e) { return e.message; } };
+  const andereSchreiben = zu => (i, x) => { if (i === 1) { x.daten.rechnungen[key] = zu; } return i === 1; };
+  person('Dora');
+  s = sharepoint(andereSchreiben({ geprueft: vermerk('Uwe') }));
+  fehler = await versuch('geprueft', {});
+  ok(s.daten.rechnungen[key].geprueft.vonName === 'Uwe', 'erste Prüfung bleibt: ' + s.daten.rechnungen[key].geprueft.vonName);
+  ok(/Uwe.*schon.*geprüft.*bleibt/.test(fehler), 'Meldung nennt die Person: ' + fehler);
+  ok(ug.ugGeprueft(r).vonName === 'Uwe', 'die Anzeige kennt jetzt die erste Prüfung');
+  ok(await versuch('geprueft2', {}) === '' && s.daten.rechnungen[key].geprueft.vonName === 'Uwe' && s.daten.rechnungen[key].geprueft2.vonName === 'Dora', 'danach zählt der Klick als zweite Prüfung');
+  // Zweite Prüfung: andere Person auch nach dem neuen Stand, und nur, wenn es die erste noch gibt
+  s = sharepoint(andereSchreiben({ geprueft: vermerk('Dora') })); ug._ug.daten.rechnungen[key] = { geprueft: vermerk('Uwe') };
+  ok(/andere Person/.test(await versuch('geprueft2', {})) && !s.daten.rechnungen[key].geprueft2, 'erste Prüfung inzwischen von derselben Person');
+  s = sharepoint(andereSchreiben({ lieferant: 'x' })); ug._ug.daten.rechnungen[key] = { geprueft: vermerk('Uwe') };
+  ok(/zurückgenommen/.test(await versuch('geprueft2', {})) && !s.daten.rechnungen[key].geprueft2, 'erste Prüfung inzwischen zurückgenommen');
+  // Zurücknehmen trifft nur den Vermerk, den man gesehen hat, und die erste Prüfung nicht unter der zweiten weg
+  s = sharepoint(andereSchreiben({ geprueft: vermerk('Uwe', '2026-12-18T09:00:00.000Z') })); ug._ug.daten.rechnungen[key] = { geprueft: vermerk('Dora') };
+  ok(/Uwe/.test(await versuch('geprueft', null)) && s.daten.rechnungen[key].geprueft, 'neuerer Vermerk bleibt');
+  s = sharepoint(andereSchreiben({ geprueft: vermerk('Dora'), geprueft2: vermerk('Uwe') })); ug._ug.daten.rechnungen[key] = { geprueft: vermerk('Dora') };
+  ok(/zweite Prüfung/.test(await versuch('geprueft', null)) && s.daten.rechnungen[key].geprueft, 'erste bleibt, solange es die zweite gibt');
+  // Eigener Vermerk: zurücknehmen geht wie bisher, auch nach einem Konflikt
+  s = sharepoint(andereSchreiben({ geprueft: vermerk('Dora') })); ug._ug.daten.rechnungen[key] = { geprueft: vermerk('Dora') };
+  ok(await versuch('geprueft', null) === '' && !s.daten.rechnungen[key], 'eigenen Vermerk zurücknehmen');
+  person('Test');
+
   // 5) Dialog „Daten prüfen“: Rechnung gespeichert, Register nicht
   Object.assign(global, { ugMitXml: ug.ugMitXml, ugRechnungKey: ug.ugRechnungKey, ugBestaetigen: ug.ugBestaetigen,
     ugRechnungSetzen: ug.ugRechnungSetzen, ugLieferantFuer: ug.ugLieferantFuer, _ug: ug._ug });
