@@ -149,7 +149,7 @@ Ausgangsansicht fehlt die Spalte.
 **Vier-Augen-Prüfung** (seit 17.11.2026): Bei Reverse-Charge, innergemeinschaftlicher Lieferung,
 Ausfuhr, steuerfreien und nicht steuerbaren Umsätzen (Buchungsweg „Manuell“) reicht eine
 Markierung nicht. Nach der ersten steht „✓ 1 von 2“ und der Knopf **„Zweitprüfung“**, den nur
-eine andere Person drücken kann (Feld `geprueft2` im Register). Danach steht „✓ Geprüft 2 von 2“
+eine andere Person drücken kann (Feld `geprueft2` im Register). Ist die erste Person noch angemeldet, steht das unter dem Knopf. Danach steht „✓ Geprüft 2 von 2“
 mit beiden Kürzeln. Zurückgenommen wird in umgekehrter Reihenfolge.
 
 **Rückfrage und Zurückweisung erledigen**: In der Spalte „Buchung“ steht bei einer Rückfrage

@@ -1840,7 +1840,9 @@ function _monZelle(id, r, idx) {
         return `<td><button type="button" class="mon-geprueft mon-geprueft-halb" data-geprueft="${idx}" title="${_esc(`Erste Prüfung von ${g.vonName || g.von} am ${_monZeit(g.am)}. Klicken nimmt sie zurück.`)}">✓ 1 von 2</button>`
           + `<div class="mon-geprueft-wer">${wer(g)}</div>`
           + `<button type="button" class="ug-btn" data-geprueft2="${idx}"${selbst ? ' disabled' : ''} title="${selbst
-            ? 'Die zweite Prüfung muss eine andere Person machen.' : 'Zweite Prüfung (Vier-Augen-Prinzip), mit Name und Datum'}">Zweitprüfung</button></td>`;
+            ? 'Die zweite Prüfung muss eine andere Person machen.' : 'Zweite Prüfung (Vier-Augen-Prinzip), mit Name und Datum'}">Zweitprüfung</button>`
+          // Grund sichtbar, nicht nur beim Darüberfahren: an einem gemeinsamen Rechner ist oft noch die erste Person angemeldet
+          + `${selbst ? `<div class="mon-geprueft-wer">Angemeldet als ${_esc(_monKuerzel(g.vonName || g.von))}, andere Person nötig</div>` : ''}</td>`;
       }
       return `<td><button type="button" class="mon-geprueft" data-geprueft2="${idx}" title="${_esc(`Geprüft von ${g.vonName || g.von} und ${g2.vonName || g2.von}. Klicken nimmt die zweite Prüfung zurück.`)}">✓ Geprüft 2 von 2</button>`
         + `<div class="mon-geprueft-wer">${wer(g)}<br>${wer(g2)}</div></td>`;
