@@ -36,8 +36,8 @@ const UG = {
   // beim Einschalten des Flows auf einen Schlag raus, mit dem Text von 2026.
   versandAb: '2027-01-01',
   // Werke ohne Versand aus dem Werks-Postfach, hier öffnet der Dialog die Mail in Outlook:
-  // SCH bucht bis zur Umschaltung in der alten Liste, das Postfach von DSO liegt in einem anderen Tenant.
-  versandOhne: ['SCH', 'DSO'],
+  // SCH und SG CNC buchen bis zur Umschaltung in der alten Liste, das Postfach von DSO liegt in einem anderen Tenant.
+  versandOhne: ['SCH', 'CNCSG', 'CNCCH', 'DSO'],
   // Alle Werke schreiben in dieselbe Registerdatei. Haben zwei zugleich gespeichert, versucht es
   // das Monitoring mit wachsender, zufälliger Pause (ms) neu.
   konfliktVersuche: 6,
@@ -841,7 +841,7 @@ function ugMailsFuer(r) {
 /** Kann der Dialog aus dem Werks-Postfach senden? (Liste vorhanden, echtes Werk) */
 function ugKannSenden(r) {
   const werk = String(r.werk || '');
-  return ugVersandAktiv() && !!_ug.mailListId && /^[A-Z]{2,4}$/.test(werk) && !UG.versandOhne.includes(werk);
+  return ugVersandAktiv() && !!_ug.mailListId && /^[A-Z]{2,5}$/.test(werk) && !UG.versandOhne.includes(werk);
 }
 
 /** Mailauftrag anlegen. Der Flow „Kreditor-Mail senden“ verschickt ihn und setzt den Status. */
@@ -1329,7 +1329,7 @@ async function _ugAusRechnungLesen(r) {
     if (!resp.ok) throw new Error(`Datei (${resp.status})`);
     const puffer = await resp.arrayBuffer();
     // Kopie übergeben: pdf.js gibt den Puffer an seinen Worker ab, die Texterkennung braucht ihn noch
-    let l = lieferantAusText(await textAusPdf(puffer.slice(0)));
+    let l = lieferantAusText(await textAusPdf(puffer.slice(0)), { werk: r.werk });
     if (_ugAktuell !== a) return;                      // Dialog inzwischen zu oder andere Rechnung
     // Scan, den der Eingang schon gelesen hat: Die Werte stehen im Dialog, nicht noch einmal erkennen
     if (!l.lesbar && (r.steller || r.ustid || r.brutto != null)) {
@@ -1349,7 +1349,7 @@ async function _ugAusRechnungLesen(r) {
         _ugGelesenZeigen();
       }, { maxSeiten: 2 });
       if (_ugAktuell !== a) return;
-      l = Object.assign(lieferantAusText(textAusItems(items)), { ocr: true });
+      l = Object.assign(lieferantAusText(textAusItems(items), { werk: r.werk }), { ocr: true });
     }
     a.gelesen = l;
     a.lesen = l.lesbar ? 'fertig' : 'scan';

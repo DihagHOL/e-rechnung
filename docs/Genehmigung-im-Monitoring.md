@@ -228,8 +228,10 @@ Zusätzliche Felder aus der alten Liste, nur in `ERAR_SCH`: **Kreditorennummer**
 **Zahlung zum** (`js/bearbeitung.js`, `BH_ZUSATZ`). Statt „KZ Fibu“ hat der Status bei SCH
 zusätzlich **Gebucht** und **Gesperrt**.
 
-CNC und CNC II teilen sich die alte Liste mit SCH und bleiben dort. Ihre Eingangs-Flows und die
-beiden alten Genehmigungsflows bleiben deshalb eingeschaltet. Offene Genehmigungen aus der alten
+CNC und CNC II teilen sich die alte Liste mit SCH. Im Monitoring heißen sie **CNCSG** (Schmiedeberg) und
+**CNCCH** (Chemnitz), beide SG CNC Bearbeitungs GmbH, mit denselben Feldern und Statuswerten wie SCH
+(App seit 18.12.2026 vorbereitet). Bis zur Umschaltung bucht die alte Liste, ihre Eingangs-Flows und die
+beiden alten Genehmigungsflows bleiben eingeschaltet. Offene Genehmigungen aus der alten
 Liste laufen dort zu Ende.
 
 Umschalten: `Genehmigung SCH (Monitoring)` und `E-R-Rechnung_SCH (nur Monitoring)` ein, danach

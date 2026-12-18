@@ -110,8 +110,8 @@ for (const art of ['ueber-ruecksendung', 'bis-akzeptanz', 'ueber-ankuendigen', '
   ok(ug.ugKannSenden({ werk: 'WGC' }) === ug.ugVersandAktiv(), 'Dialog bietet Senden erst ab dem Versandstart an');
   const start = ug.UG.versandAb;
   ug.UG.versandAb = '2026-01-01';
-  ok(['WGC', 'SHB', 'ZAI', 'EIS', 'LEG', 'EWA', 'MEG', 'HOL'].every(werk => ug.ugKannSenden({ werk })) && !ug.ugKannSenden({ werk: 'SCH' }) && !ug.ugKannSenden({ werk: 'DSO' }),
-    'nach dem Start senden acht Werke, SCH und DSO über Outlook');
+  ok(['WGC', 'SHB', 'ZAI', 'EIS', 'LEG', 'EWA', 'MEG', 'HOL'].every(werk => ug.ugKannSenden({ werk })) && !['SCH', 'DSO', 'CNCSG', 'CNCCH'].some(werk => ug.ugKannSenden({ werk })),
+    'nach dem Start senden acht Werke, SCH, DSO und SG CNC über Outlook');
   ug.UG.versandAb = start;
   delete ug._ug.mailListId;
   ok(ug.ugInformiert(klein) === '', 'Kleinbetrag braucht keine Info');

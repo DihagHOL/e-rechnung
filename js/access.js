@@ -41,6 +41,8 @@ const WERKE_ALLE = [
   ['ZAI', 'Dihag Zaigler GmbH'],
   ['EIS', 'DIHAG Gienanth GmbH'], ['DSO', 'Dihag Solutions GmbH'], ['LEG', 'Lintorfer Eisengießerei GmbH'], ['EWA', 'Eisenwerk Arnstadt GmbH'],
   ['HOL', 'DIHAG Holding GmbH'], ['MEG', 'Meuselwitz Guss Eisengießerei GmbH'], ['SCH', 'Werk SCH'],
+  // Eine Gesellschaft, zwei Standorte mit eigenem Rechnungspostfach (Denis, 18.12.2026)
+  ['CNCSG', 'SG CNC Bearbeitungs GmbH, Schmiedeberg'], ['CNCCH', 'SG CNC Bearbeitungs GmbH, Chemnitz'],
 ];
 
 /* ── Laufzeit-Config (wird aus SharePoint geladen) ── */

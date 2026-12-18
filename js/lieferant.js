@@ -27,13 +27,18 @@
   // Nummer einer anderen Gesellschaft kann dort richtig sein (Umlage der Holding, Lieferung
   // eines anderen Werks).
   const VAT_DES_WERKS = { WGC: 'DE140598967', SHB: 'DE812264517', ZAI: 'DE368990137', EIS: 'DE368676368',
-    LEG: 'DE811154479', EWA: 'DE812737567', HOL: 'DE281233945', MEG: 'DE150528912', SCH: 'DE140462641', DSO: 'DE453718391' };
+    LEG: 'DE811154479', EWA: 'DE812737567', HOL: 'DE281233945', MEG: 'DE150528912', SCH: 'DE140462641', DSO: 'DE453718391',
+    CNCSG: 'DE305912845', CNCCH: 'DE305912845' };
   const vatDesWerks = werk => VAT_DES_WERKS[String(werk || '').toUpperCase()] || '';
   // Namensteile der eigenen Gesellschaften (klein, ohne Umlaut-Varianten). „Schmiederberger“
   // schreiben manche Lieferanten aus Tschechien.
   const EIGENE_NAMEN = ['dihag', 'gienanth', 'walzengie', 'coswig guss', 'hartgusswerk', 'leipzig guss',
     'zaigler', 'lintorfer eisengie', 'lintorf guss', 'meuselwitz guss', 'schmiedeberg', 'schmiederberg', 'arnstadt guss',
     'eisenwerk arnstadt'];
+
+  // Die SG CNC liefert auch an SCH und steht dort zu Recht als Lieferant. Als eigene Firma zählt sie
+  // deshalb nur in ihren beiden Werken, dort ist sie immer der Empfänger.
+  const EIGEN_IM_WERK = { CNCSG: ['sg cnc'], CNCCH: ['sg cnc'] };
 
   const RECHTSFORM = /(GmbH\s*&\s*Co\.?\s*KG(?:aA)?|GmbH|gGmbH|mbH|AG\s*&\s*Co\.?\s*KG|\bAG\b|\bSE\b|\bKG\b|\bOHG\b|\bUG\b|e\.\s?K\.|\be\.V\.|\bLtd\.?|\bLimited\b|\bInc\.?|\bS\.?A\.?S?\b|\bS\.p\.A\.|\bS\.r\.l\.|\bB\.V\.|\bN\.V\.|s\.r\.o\.|a\.s\.|Sp\. z o\.o\.)/;
   const UMLAUT = s => s.replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss');
@@ -43,9 +48,9 @@
   // „SHB Stahl- und Hartgusswerk / Bösdorf GmbH“, „Eisenwerk / Arnstadt GmbH“.
   const EIGENE_KURZ = /^(?:boesdorf|arnstadt|amstadt|coswig|lintorf|meuselwitz|schmiedeberg|eisenberg)\s+(?:gmbh|mbh)\b/;
 
-  function istEigen(name) {
+  function istEigen(name, werk) {
     const k = KLEIN(name).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
-    return EIGENE_NAMEN.some(e => k.includes(UMLAUT(e))) || EIGENE_KURZ.test(k) || /werk\s+a(?:rn|m)stad/.test(k);
+    return EIGENE_NAMEN.concat(EIGEN_IM_WERK[String(werk || '').toUpperCase()] || []).some(e => k.includes(UMLAUT(e))) || EIGENE_KURZ.test(k) || /werk\s+a(?:rn|m)stad/.test(k);
   }
 
   /* ── USt-IdNr. ─────────────────────────────────────────────────────── */
@@ -55,7 +60,7 @@
   const VAT_LABEL = /(USt\.?[- ]?Id[A-Za-z.-]*|UID[- ]?Nr\.?|VAT[- ]?(?:ID|No\.?|Reg\.? No\.?|number)?|Umsatzsteuer[- ]?(?:ID|Identifikationsnummer)[A-Za-z.-]*)[ .:]*/i;
   const VAT_EU = /\b(ATU\d{8}|BE0?\d{9,10}|NL\d{9}B\d{2}|FR[0-9A-Z]{2}\d{9}|IT\d{11}|ES[0-9A-Z]\d{7}[0-9A-Z]|PL\d{10}|CZ\d{8,10}|DK\d{8}|LU\d{8}|SE\d{12}|CHE[- ]?\d{3}\.?\d{3}\.?\d{3})\b/;
 
-  function vatKandidaten(zeilen) {
+  function vatKandidaten(zeilen, werk) {
     const out = [];
     zeilen.forEach((z, i) => {
       // „Unsere USt.-IdNr.“ direkt unter „Ihre USt.-IdNr.“ ist die des Lieferanten.
@@ -77,7 +82,7 @@
         if (e) out.push({ vat: e[1].replace(/[- .]/g, ''), zeile: i, label: true, fremd });
       }
     });
-    return out.filter(k => !EIGENE_VAT.includes(k.vat));
+    return out.filter(k => !EIGENE_VAT.includes(k.vat) && k.vat !== vatDesWerks(werk));
   }
 
   /* ── Name ──────────────────────────────────────────────────────────── */
@@ -120,13 +125,13 @@
       .filter(w => w.length >= 4 && !/^(rechnung|rechnungen|invoice|invoices|billing|portal|mail|email|service|online|group|gruppe|gmbh|team|info)$/.test(w));
   }
 
-  function nameKandidaten(zeilen, vatZeilen, absender) {
+  function nameKandidaten(zeilen, vatZeilen, absender, werk) {
     const n = zeilen.length;
     const map = new Map();
     const woerter = domainWoerter(absender);
     zeilen.forEach((z, i) => {
       const name = nameAusZeile(z);
-      if (!name || istEigen(name)) return;
+      if (!name || istEigen(name, werk)) return;
       const key = KLEIN(name).replace(/[^a-z0-9]+/g, '');
       const e = map.get(key) || { name, punkte: 0, zeilen: [] };
       e.zeilen.push(i);
@@ -150,7 +155,7 @@
         for (const z of zeilen) {
           for (const m of UMLAUT(z).matchAll(re)) {
             const name = m[0].replace(/\s+/g, ' ').trim();
-            if (istEigen(name) || keinName(name)) continue;
+            if (istEigen(name, werk) || keinName(name)) continue;
             const key = KLEIN(name).replace(/[^a-z0-9]+/g, '');
             const e = map.get(key) || { name, punkte: 5, zeilen: [] };
             e.punkte += 1;
@@ -164,7 +169,7 @@
       const absender = /^\s*([^,|·•]{3,60}?)\s*(?:,|\s[-–|·•]\s)\s*[^,|·•]{3,40}?\d+\s?[a-z]?\s*(?:,|\s[-–|·•]\s)\s*\d{4,5}\s+[A-ZÄÖÜ]/;
       for (let i = 0; i < Math.min(n, 30); i++) {
         const m = absender.exec(zeilen[i]);
-        if (!m || istEigen(m[1]) || keinName(m[1]) || /^(Postfach|Lieferung|Lieferanschrift|Rechnungsanschrift|Kommission)/i.test(m[1])) continue;
+        if (!m || istEigen(m[1], werk) || keinName(m[1]) || /^(Postfach|Lieferung|Lieferanschrift|Rechnungsanschrift|Kommission)/i.test(m[1])) continue;
         map.set('absender', { name: m[1].trim(), punkte: 3, zeilen: [i] });
         break;
       }
@@ -614,12 +619,13 @@
       summenGeprueft: false, kleinunternehmer: false, ausland: null, lesbar };
     if (!lesbar) return leer;
 
-    const vats = vatKandidaten(zeilen);
+    const werk = optionen && optionen.werk;
+    const vats = vatKandidaten(zeilen, werk);
     const eigeneVat = vats.filter(v => !v.fremd);
     const vatWahl = (eigeneVat.find(v => v.label) || eigeneVat[0] || {}).vat || '';
     const vatZeilen = vats.filter(v => v.vat === vatWahl).map(v => v.zeile);
 
-    const namen = nameKandidaten(zeilen, vatZeilen, optionen && optionen.absender);
+    const namen = nameKandidaten(zeilen, vatZeilen, optionen && optionen.absender, werk);
     const name = namen.length && namen[0].punkte >= 3 ? namen[0].name.replace(/\s+/g, ' ') : '';
 
     // Summen: Beschriftete Zeile und Tripel netto + Steuer = brutto. Passt beides nicht

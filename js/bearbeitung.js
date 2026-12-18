@@ -44,9 +44,9 @@ const BH_FELDER = {
 };
 // Zusatzfelder einzelner Werke aus deren alter Eingangsrechnungsliste. Eigene Zuordnung, damit
 // das Monitoring die Spalten nur in den Bibliotheken anfragt, in denen es sie gibt.
-const BH_ZUSATZ = {
-  SCH: { kreditorennr: 'Kreditorennummer', gpName: 'GPName', zahlungZum: 'ZahlungZum' },
-};
+// SG CNC (Schmiedeberg und Chemnitz) kommt aus derselben alten Liste wie SCH.
+const BH_ZUSATZ_SCH = { kreditorennr: 'Kreditorennummer', gpName: 'GPName', zahlungZum: 'ZahlungZum' };
+const BH_ZUSATZ = { SCH: BH_ZUSATZ_SCH, CNCSG: BH_ZUSATZ_SCH, CNCCH: BH_ZUSATZ_SCH };
 const BH_DATUMSFELDER = ['zahlungZum'];
 const BH_ALLE = Object.assign({}, BH_FELDER, ...Object.values(BH_ZUSATZ));
 const BH_BOOL = ['gfGesehen', 'anfordern', 'abasGesendet'];
@@ -63,10 +63,10 @@ const BH_GENEHMIGT = ['Ja', 'Nein', 'Abgelehnt', 'In Prüfung', 'Keine Rechnung'
 // anderen Werken markieren die Kolleginnen und Kollegen Mahnungen, Zahlungsavise und
 // Informationen (keine Rechnung, Zahlungsavis seit 10.12.2026). Ohne Bearbeiten im Monitoring geht das über den Knopf „Status“, mit Bearbeiten im
 // Dialog. Gespeichert wird beides in Bearbeitungsstatus (seit 23.11.2026).
-const BH_STATUS_KLASSISCH = ['SCH', 'SHB', 'WGC'];
+const BH_STATUS_KLASSISCH = ['SCH', 'CNCSG', 'CNCCH', 'SHB', 'WGC'];
 const BH_MARKIERUNG = ['Mahnung', 'Zahlungsavis', 'Information'];
 // Weitere Statuswerte einzelner Werke. SCH: „KZ Fibu“ der alten Liste (gebucht, gesperrt)
-const BH_STATUS_ZUSATZ = { SCH: ['Gebucht', 'Gesperrt'] };
+const BH_STATUS_ZUSATZ = { SCH: ['Gebucht', 'Gesperrt'], CNCSG: ['Gebucht', 'Gesperrt'], CNCCH: ['Gebucht', 'Gesperrt'] };
 
 /** Zusatzfelder eines Werks (Rechnungsfeld -> Spalte), leer = keine. */
 function bhZusatz(werk) {

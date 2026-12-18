@@ -235,4 +235,17 @@ gleich(require('../js/lieferant.js').istEigeneVat('DE 453 718 391'), true, 'istE
 r = lieferantAusText(text(['Beispiel Handel GmbH - Weg 2 - 54321 Beispielort', 'Rechnung 556677', 'Datum 3. Mainz 2026', 'Summe 100,00']));
 gleich(r.datum, '', 'kein Monatswort, kein Datum');
 
+// SG CNC: Empfänger in ihren beiden Werken, bei SCH aber ein echter Lieferant
+const anCnc = text(['SG CNC Bearbeitungs GmbH', 'Musterweg 4', '01744 Dippoldiswalde', 'Beispiel Werkzeuge GmbH - Weg 2 - 54321 Beispielort', 'Rechnung 778899', 'Datum 03.12.2026',
+  'Kunden-Nr. 1000 DE305912845', 'Summe netto 100,00', 'MwSt 19 % 19,00', 'Gesamtbetrag 119,00', 'Beispiel Werkzeuge GmbH USt-IdNr.: DE 987 654 321']);
+for (const werk of ['CNCSG', 'CNCCH']) {
+  r = lieferantAusText(anCnc, { werk });
+  gleich([r.name, r.vat], ['Beispiel Werkzeuge GmbH', 'DE987654321'], werk + ': Lieferant statt Empfänger');
+}
+const vonCnc = text(['Schmiedeberger Gießerei GmbH', 'Musterweg 1', '01744 Dippoldiswalde', 'SG CNC Bearbeitungs GmbH - Musterweg 4 - 01744 Dippoldiswalde', 'Rechnung 4455', 'Datum 03.12.2026',
+  'Summe netto 100,00', 'MwSt 19 % 19,00', 'Gesamtbetrag 119,00', 'SG CNC Bearbeitungs GmbH USt-IdNr.: DE305912845']);
+r = lieferantAusText(vonCnc, { werk: 'SCH' });
+gleich([r.name, r.vat], ['SG CNC Bearbeitungs GmbH', 'DE305912845'], 'SCH: SG CNC bleibt Lieferant');
+gleich([istEigen('SG CNC Bearbeitungs GmbH'), istEigen('SG CNC Bearbeitungs GmbH', 'cncsg')], [false, true], 'nur im eigenen Werk eigene Firma');
+
 console.log(`lieferant: ${n} Pruefungen gruen`);

@@ -79,6 +79,8 @@ const GESELLSCHAFT = {
   EWA: 'Eisenwerk Arnstadt GmbH',
   HOL: 'DIHAG Holding GmbH',
   MEG: 'Meuselwitz Guss Eisengießerei GmbH',
+  CNCSG: 'SG CNC Bearbeitungs GmbH',
+  CNCCH: 'SG CNC Bearbeitungs GmbH',
   DSO: 'Dihag Solutions GmbH',
 };
 

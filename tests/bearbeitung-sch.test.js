@@ -9,6 +9,9 @@ const gleich = (ist, soll, m) => { assert.deepStrictEqual(ist, soll, m + ': ' + 
 // Nur SCH hat Zusatzfelder, die anderen Werke fragen die Spalten nicht an
 gleich(Object.values(B.bhZusatz('sch')), ['Kreditorennummer', 'GPName', 'ZahlungZum'], 'SCH');
 gleich(B.bhZusatz('WGC'), {}, 'WGC ohne Zusatzfelder');
+for (const w of ['CNCSG', 'CNCCH']) {
+  gleich([B.bhZusatz(w), B.bhStatusWerte(w), B.bhMarkierenAn(w)], [B.bhZusatz('SCH'), B.bhStatusWerte('SCH'), B.bhMarkierenAn('SCH')], w + ' wie SCH');
+}
 gleich(Object.values(B.BH_FELDER).some(s => ['Kreditorennummer', 'GPName', 'ZahlungZum'].includes(s)), false, 'nicht in der Liste für alle Werke');
 
 // Lesen: Datum als Tag in Ortszeit

@@ -50,7 +50,7 @@ param(
   # ERP-Quellen / Werke (Kuerzel). Standard = alle 10 DIHAG-Werke.
   # Neues Werk dazu: hier ergaenzen (oder per -Werke uebergeben) und Skript erneut
   # ausfuehren -> nur die fehlenden Bibliotheken werden angelegt.
-  [string[]] $Werke = @('WGC','SHB','EIS','DSO','LEG','EWA','HOL','MEG','SCH','ZAI'),
+  [string[]] $Werke = @('WGC','SHB','EIS','DSO','LEG','EWA','HOL','MEG','SCH','ZAI','CNCSG','CNCCH'),
 
   # Zentrale Eingangsstufe: EINE werkuebergreifende Bibliothek, in der ALLE
   # Eingangsrechnungen zuerst landen, geprueft (/api/intake: KoSIT + veraPDF) und
@@ -175,6 +175,16 @@ $EingangFelder = @(
 # Zusatzfelder einzelner Werke aus deren alter Eingangsrechnungsliste (js/bearbeitung.js, BH_ZUSATZ)
 $ZusatzFelder = @{
   SCH = @(
+    @{ Name='Kreditorennummer';  Titel='Kreditorennummer';  Typ='Text' }
+    @{ Name='GPName';            Titel='GP-Name';           Typ='Text' }
+    @{ Name='ZahlungZum';        Titel='Zahlung zum';       Typ='DateTime'; DateOnly=$true }
+  )
+  CNCSG = @(
+    @{ Name='Kreditorennummer';  Titel='Kreditorennummer';  Typ='Text' }
+    @{ Name='GPName';            Titel='GP-Name';           Typ='Text' }
+    @{ Name='ZahlungZum';        Titel='Zahlung zum';       Typ='DateTime'; DateOnly=$true }
+  )
+  CNCCH = @(
     @{ Name='Kreditorennummer';  Titel='Kreditorennummer';  Typ='Text' }
     @{ Name='GPName';            Titel='GP-Name';           Typ='Text' }
     @{ Name='ZahlungZum';        Titel='Zahlung zum';       Typ='DateTime'; DateOnly=$true }
