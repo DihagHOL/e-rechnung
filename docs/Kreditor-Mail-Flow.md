@@ -8,8 +8,9 @@ ohne Outlook direkt aus dem Rechnungspostfach des Werks an den Lieferanten.
 Klick für Klick, mit dem Ablauf in der Buchhaltung: [Lieferanten-Mails-Anleitung.md](Lieferanten-Mails-Anleitung.md)
 
 > **Versandstart 1.1.2027** (Denis, 17.11.2026): Vorher gehen keine Mails an Lieferanten.
-> Der Flow „Kreditor-Mail senden“ bleibt aus, und der Schalter „Lieferantenmails“ steht in allen
-> Eingangs-Flows auf „aus“. Der 800k-Dialog legt bis dahin keine Mailaufträge an (`UG.versandAb`
+> Seit 18.12.2026 ist alles darauf eingestellt: „Kreditor-Mail senden“ ist eingeschaltet, reagiert
+> aber erst ab dem 1.1.2027, und der Schalter „Lieferantenmails“ prüft in acht Eingangs-Flows den
+> Empfangstag der Mail (siehe unten). SCH und DSO bleiben auf „aus“. Der 800k-Dialog legt bis dahin keine Mailaufträge an (`UG.versandAb`
 > in js/umsatzgrenze.js) und sagt das im Dialog. Speichern und „In Outlook öffnen“ gehen weiter.
 > Am 17.11.2026 standen drei Aufträge aus dem Dialog auf „Wartet“ (DSO, angelegt 10. und 11.11.).
 > Sie stehen jetzt auf **„Verworfen“** (neuer Wert der Status-Spalte), damit der Auslöser sie beim
@@ -96,14 +97,15 @@ Automatisierter Cloud-Flow, ein Flow für alle Werke.
    - Einstellungen → Triggerbedingung:
      ```
      @equals(triggerOutputs()?['body/Status/Value'], 'Wartet')
+     @greaterOrEquals(int(convertFromUtc(utcNow(), 'W. Europe Standard Time', 'yyyyMMdd')), 20270101)
      ```
 
 2. **Verfassen**, umbenennen in `Postfach`, Ausdruck:
    ```
-   if(equals(triggerOutputs()?['body/Werk'],'ZAI'),'<Rechnungspostfach ZAI>',if(equals(triggerOutputs()?['body/Werk'],'WGC'),'<Rechnungspostfach WGC>',''))
+   coalesce(json('{"WGC":"<Rechnungspostfach WGC>","ZAI":"<Rechnungspostfach ZAI>"}')?[coalesce(triggerOutputs()?['body/Werk'], '-')], '')
    ```
-   `<Rechnungspostfach WGC>` durch die echte Adresse ersetzen. Kommt ein Werk dazu, hier
-   eine Stufe ergänzen.
+   Die Platzhalter durch die echten Adressen ersetzen. Kommt ein Werk dazu, hier ergänzen. Im Flow
+   stehen seit 18.12.2026 WGC, SHB, ZAI, EIS, LEG, EWA, MEG und HOL.
 
 3. **Bedingung** `empty(outputs('Postfach'))` ist gleich `true`
    - **Ja:** SharePoint *„Element aktualisieren“* (Liste KreditorMails, ID aus dem Trigger,
@@ -221,10 +223,13 @@ aktualisieren“:
 prüft den Empfangstag der Mail in deutscher Zeit, Rechnungen von davor lösen also auch dann keine
 Mail aus, wenn der Flow sie später verarbeitet:
 ```
-if(greaterOrEquals(int(convertFromUtc(coalesce(triggerOutputs()?['body/receivedDateTime'], utcNow()), 'W. Europe Standard Time', 'yyyyMMdd')), 20270101), 'an', 'aus')
+if(greaterOrEquals(int(convertFromUtc(concat(substring(coalesce(triggerOutputs()?['body/receivedDateTime'], utcNow()), 0, 19), 'Z'), 'W. Europe Standard Time', 'yyyyMMdd')), 20270101), 'an', 'aus')
 ```
-Vorgesehen für WGC, SHB, ZAI, EIS, LEG, EWA, MEG und HOL (Stand 18.12.2026: vorbereitet, in den
-Flows steht noch `aus`). **SCH** bleibt bis zur Umschaltung aus, weil dort die alte Liste bucht.
+`substring` und `Z` sind nötig: Der Auslöser liefert die Zeit mit `+00:00`, und `convertFromUtc` bricht
+damit ab (18.12.2026 im ersten EIS-Lauf so passiert). Die Aktion nach dem Schalter läuft deshalb auch
+weiter, wenn der Schalter scheitert. Dann geht keine Mail raus, die Rechnung wird trotzdem abgelegt.
+
+So steht es seit 18.12.2026 bei WGC, SHB, ZAI, EIS, LEG, EWA, MEG und HOL. **SCH** bleibt bis zur Umschaltung aus, weil dort die alte Liste bucht.
 **DSO** bleibt aus, weil das Postfach in einem anderen Tenant liegt und die Outlook-Verbindung
 dort nicht senden kann. Beide stehen in `UG.versandOhne`, der 800k-Dialog öffnet die Mail dann in
 Outlook.

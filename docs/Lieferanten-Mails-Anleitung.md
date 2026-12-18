@@ -124,6 +124,7 @@ Postfach des Werks und setzt den Status.
    - Reiter „Einstellungen“, bei „Auslöserbedingungen“ auf „Hinzufügen“ und eintragen:
      ```
      @equals(triggerOutputs()?['body/Status/Value'], 'Wartet')
+     @greaterOrEquals(int(convertFromUtc(utcNow(), 'W. Europe Standard Time', 'yyyyMMdd')), 20270101)
      ```
    - Im selben Reiter „Teilen bei“ eingeschaltet lassen. Das Feld
      **„„Teilen bei“-Nachverfolgungs-ID“** darf nicht leer sein, sonst lässt sich der Flow nicht
@@ -136,10 +137,9 @@ Postfach des Werks und setzt den Status.
 3. Darunter **„+“**, Aktion **„Verfassen“** (Datenvorgang). Über „…“ umbenennen in
    `Postfach`. Bei „Eingaben“ über „fx“ diesen Ausdruck eintragen:
    ```
-   if(equals(triggerOutputs()?['body/Werk'],'ZAI'),'<Rechnungspostfach ZAI>',if(equals(triggerOutputs()?['body/Werk'],'WGC'),'<Rechnungspostfach WGC>',''))
+   coalesce(json('{"WGC":"<Rechnungspostfach WGC>","ZAI":"<Rechnungspostfach ZAI>"}')?[coalesce(triggerOutputs()?['body/Werk'], '-')], '')
    ```
-   `<Rechnungspostfach WGC>` durch die echte Adresse ersetzen. Kommt ein Werk dazu, hier eine
-   weitere Stufe einbauen.
+   Die Platzhalter durch die echten Adressen ersetzen. Kommt ein Werk dazu, hier ergänzen.
 
 4. Darunter **„+“**, Aktion **„Bedingung“**:
    - linker Wert über „fx“: `empty(outputs('Postfach'))`
