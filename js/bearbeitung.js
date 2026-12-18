@@ -386,6 +386,11 @@ function bhBearbeitenAn(werk) {
   return bhWerkEinst(werk).bearbeiten !== false;
 }
 
+/** Gibt es den Genehmigungs-Flow des Werks? genehmigungsFlow: false sperrt „Genehmigung anfordern“, sonst bliebe die Anfrage liegen. */
+function bhGenehmigungsFlow(werk) {
+  return bhWerkEinst(werk).genehmigungsFlow !== false;
+}
+
 function bhVorgabeAbas(werk) {
   return bhWerkEinst(werk).abasInfoAn || '';
 }
@@ -663,7 +668,8 @@ function bhDialogOeffnen(r, onGespeichert, wechsel) {
         <p class="bh-stand">${stand ? _esc(stand) : 'Noch keine Genehmigung angefordert.'}</p>
         ${b.kommentar ? `<p class="bh-stand">Kommentar des Genehmigers: ${_esc(b.kommentar)}</p>` : ''}
         ${b.abasGesendet ? `<p class="bh-stand">Info an Einkauf ging an ${_esc(b.abasInfoAn)}.</p>` : ''}
-        <label class="bh-check"><input type="checkbox" id="bh-anfordern"> ${laeuft ? 'Genehmigung neu anfordern' : 'Genehmigung anfordern'}</label>
+        <label class="bh-check"><input type="checkbox" id="bh-anfordern"${bhGenehmigungsFlow(r.werk) ? '' : ' disabled'}> ${laeuft ? 'Genehmigung neu anfordern' : 'Genehmigung anfordern'}</label>
+        ${bhGenehmigungsFlow(r.werk) ? '' : `<p class="ug-hinweis">Für ${_esc(r.werk)} noch nicht eingerichtet. Genehmigungen laufen weiter über die alte Liste.</p>`}
         <div id="bh-anf" style="display:none;">
           <div class="ug-lbl bh-such"><label for="bh-genehmiger">Genehmiger (Name oder Mail eintippen, mehrere mit ;)</label>
             <input id="bh-genehmiger" type="text" value="${_esc(laeuft ? '' : b.genehmigungAn)}" autocomplete="off" placeholder="Name oder vorname.nachname@…"
@@ -969,5 +975,5 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = { bhWarnungen, BH_FELDER, BH_STATUS, BH_GENEHMIGT, bhAusFeldern, bhZiel, bhZusammen, bhMails,
     bhAenderungen, bhAnforderung, bhKopfdaten, bhKopfAenderungen, bhKopfHinweis, bhGenehmigungsStand, bhInGenehmigung, bhOhneGenehmigung, bhZelle, bhMitEinschaetzung, bhStartReiter, bhReiter,
     bhStatus, bhStatusZelle, bhMarkierenAn, bhStatusWerte, bhMarkierung, BH_STATUS_KLASSISCH,
-    bhZusatz, bhTag, bhMailErgaenzen };
+    bhZusatz, bhTag, bhMailErgaenzen, bhGenehmigungsFlow };
 }

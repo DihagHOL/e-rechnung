@@ -230,7 +230,9 @@ zusätzlich **Gebucht** und **Gesperrt**.
 
 CNC und CNC II teilen sich die alte Liste mit SCH. Im Monitoring heißen sie **CNCSG** (Schmiedeberg) und
 **CNCCH** (Chemnitz), beide SG CNC Bearbeitungs GmbH, mit denselben Feldern und Statuswerten wie SCH
-(App seit 18.12.2026 vorbereitet). Bis zur Umschaltung bucht die alte Liste, ihre Eingangs-Flows und die
+und eigenen Eingangs-Flows auf ihre Postfächer (seit 18.12.2026 im Parallelbetrieb, „Bearbeiten“ an). Ein
+Genehmigungs-Flow fehlt noch, deshalb ist „Genehmigung anfordern“ gesperrt (`genehmigungsFlow: false` beim Werk in
+`monitoring-einstellungen.json`). Bis zur Umschaltung bucht die alte Liste, ihre Eingangs-Flows und die
 beiden alten Genehmigungsflows bleiben eingeschaltet. Offene Genehmigungen aus der alten
 Liste laufen dort zu Ende.
 

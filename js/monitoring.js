@@ -225,9 +225,6 @@ async function _monLibsLaden(libs, token, lauf, recs = _monDateien, sofort = tru
   const geordnet = _monSortiert(recs);
   recs.length = 0;
   for (const d of geordnet) recs.push(d);
-  // Typ, Buchung und Status kommen erst mit den Daten, Auswahl bleibt erhalten.
-  _monBuildFilterOptions(_monLibs);
-  _monSyncControls();
   return libs.filter(l => fehlerLibs.includes(l.name)).map(l => l.name);
 }
 
@@ -250,8 +247,6 @@ function _monUpdateBald(recs, lauf) {
     _monZeichnenTimer = null;
     if (lauf !== _monLadeLauf || !_monVorabFertig) return;
     _monUpdate(_monSortiert(recs));
-    _monBuildFilterOptions(_monLibs);
-    _monSyncControls();
   }, MON.zeichnenMs);
 }
 
@@ -379,8 +374,6 @@ async function _monAktualisieren() {
     _monDateien = _monDateienTauschen(_monDateien, neu, ids, fehlerIds, _monLibs);
     _monLaedt = false;
     _monUpdate(_monDateien);
-    _monBuildFilterOptions(_monLibs);
-    _monSyncControls();
     const s = _monStand;
     s.fehlerLibs = s.fehlerLibs.filter(name => !libs.some(l => l.name === name)).concat(fehlerLibs);
     s.libs = _monLibs.length - s.fehlerLibs.length;
@@ -415,6 +408,10 @@ function _monLibErlaubt(lib, richtungen) {
 function _monUpdate(recs) {
   _monRecords = _monGroup(recs);
   _monMarkDupes(_monRecords);
+  // Filter immer aus den neuen Zeilen füllen. Vor dem 18.12.2026 geschah das nur bei Zwischenständen:
+  // Wer nur ein Werk lädt (SCH), war vorher fertig, und „Status“ blieb ausgeblendet.
+  _monBuildFilterOptions(_monLibs);
+  _monSyncControls();
   _monApply();
 }
 
@@ -1129,6 +1126,7 @@ function _monBuildFilterOptions(libs) {
   const uniq = arr => Array.from(new Set(arr.filter(Boolean))).sort((a, b) => a.localeCompare(b, 'de'));
   _fillSelect('mon-f-werk',    uniq(libs.map(l => l.werk)),              'Alle Werke');
   _fillSelect('mon-f-klass',   uniq(_monRecords.map(r => _monKlass(r))), 'Alle Typen');
+  _monAuswahlStand.delete('mon-f-buchung');          // bekommt unten zwei feste Werte angehängt
   _fillSelect('mon-f-buchung', uniq(_monRecords.map(r => r.buchung)),    'Alle Buchung');
   const buchung = document.getElementById('mon-f-buchung');
   if (buchung) buchung.insertAdjacentHTML('beforeend', '<option value="__klein">Kleinbetrag (bis 250 € brutto)</option>'
@@ -1171,11 +1169,15 @@ function _monStatusFilterFuellen() {
   [['mon-f-bstatus', f.bstatus], ['mon-f-genehmigt', f.genehmigt]].forEach(([id, v]) => { const el = document.getElementById(id); if (el) el.value = v; });
 }
 
+const _monAuswahlStand = new Map();
 function _fillSelect(id, values, allLabel) {
   const el = document.getElementById(id);
   if (!el) return;
-  el.innerHTML = `<option value="">${allLabel}</option>`
+  const html = `<option value="">${allLabel}</option>`
     + values.map(v => `<option value="${_esc(v)}">${_esc(v)}</option>`).join('');
+  if (_monAuswahlStand.get(id) === html) return;     // unverändert: eine offene Liste nicht zuklappen
+  _monAuswahlStand.set(id, html);
+  el.innerHTML = html;
 }
 
 function _monApply() {
@@ -2614,9 +2616,6 @@ function _monSpaltenDialog(werk) {
         await bhEinstSpeichern(dlg.querySelector('#sp-umfang').value === 'alle' ? werke : w, teil);
         dlg.close();
         _monUpdate(_monDateien);
-        _monBuildFilterOptions(_monLibs);
-        _monSyncControls();
-        _monApply();
       } catch (err) {
         meldung.textContent = err.message || String(err);
         meldung.className = 'ug-meldung nicht';

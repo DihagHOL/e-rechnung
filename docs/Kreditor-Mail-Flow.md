@@ -10,7 +10,7 @@ Klick für Klick, mit dem Ablauf in der Buchhaltung: [Lieferanten-Mails-Anleitun
 > **Versandstart 1.1.2027** (Denis, 17.11.2026): Vorher gehen keine Mails an Lieferanten.
 > Seit 18.12.2026 ist alles darauf eingestellt: „Kreditor-Mail senden“ ist eingeschaltet, reagiert
 > aber erst ab dem 1.1.2027, und der Schalter „Lieferantenmails“ prüft in acht Eingangs-Flows den
-> Empfangstag der Mail (siehe unten). SCH und DSO bleiben auf „aus“. Der 800k-Dialog legt bis dahin keine Mailaufträge an (`UG.versandAb`
+> Empfangstag der Mail (siehe unten). SCH, CNCSG, CNCCH und DSO bleiben auf „aus“. Der 800k-Dialog legt bis dahin keine Mailaufträge an (`UG.versandAb`
 > in js/umsatzgrenze.js) und sagt das im Dialog. Speichern und „In Outlook öffnen“ gehen weiter.
 > Am 17.11.2026 standen drei Aufträge aus dem Dialog auf „Wartet“ (DSO, angelegt 10. und 11.11.).
 > Sie stehen jetzt auf **„Verworfen“** (neuer Wert der Status-Spalte), damit der Auslöser sie beim
@@ -229,9 +229,9 @@ if(greaterOrEquals(int(convertFromUtc(concat(substring(coalesce(triggerOutputs()
 damit ab (18.12.2026 im ersten EIS-Lauf so passiert). Die Aktion nach dem Schalter läuft deshalb auch
 weiter, wenn der Schalter scheitert. Dann geht keine Mail raus, die Rechnung wird trotzdem abgelegt.
 
-So steht es seit 18.12.2026 bei WGC, SHB, ZAI, EIS, LEG, EWA, MEG und HOL. **SCH** bleibt bis zur Umschaltung aus, weil dort die alte Liste bucht.
+So steht es seit 18.12.2026 bei WGC, SHB, ZAI, EIS, LEG, EWA, MEG und HOL. **SCH**, **CNCSG** und **CNCCH** bleiben bis zur Umschaltung aus, weil dort die alte Liste bucht.
 **DSO** bleibt aus, weil das Postfach in einem anderen Tenant liegt und die Outlook-Verbindung
-dort nicht senden kann. Beide stehen in `UG.versandOhne`, der 800k-Dialog öffnet die Mail dann in
+dort nicht senden kann. Alle vier stehen in `UG.versandOhne`, der 800k-Dialog öffnet die Mail dann in
 Outlook.
 
 Zwei Regeln gehören dazu: Geht die Antwort nur an eine noreply-Adresse, sendet der Flow nicht,
