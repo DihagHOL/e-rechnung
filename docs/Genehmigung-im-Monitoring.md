@@ -228,7 +228,7 @@ Zusätzliche Felder aus der alten Liste, nur in `ERAR_SCH`: **Kreditorennummer**
 **Zahlung zum** (`js/bearbeitung.js`, `BH_ZUSATZ`). Statt „KZ Fibu“ hat der Status bei SCH
 zusätzlich **Gebucht** und **Gesperrt**.
 
-**Anlagen für den Genehmiger (nur SCH, gebaut am 18.12.2026).** Wer „Genehmigung anfordern“ anhakt, sieht die
+**Anlagen für den Genehmiger (nur SCH, seit 18.12.2026).** Wer „Genehmigung anfordern“ anhakt, sieht die
 Dateien der Rechnung und wählt, was mitgeht. Die Rechnung geht immer mit. Über „+ Eigene Datei“ kommen weitere
 Dateien dazu. Sie werden beim Speichern als `Genehmigungsanlage_<Nummer der Rechnungsdatei>_<Name>` in `ERAR_SCH`
 abgelegt und stehen danach als Anlage an der Rechnung, nie als eigene Zeile.
@@ -240,6 +240,10 @@ abgelegt und stehen danach als Anlage an der Rechnung, nie als eigene Zeile.
 - Das Monitoring schreibt die Auswahl als `[{ "id": 391, "name": "Lieferschein.pdf" }]` in die Spalte
   `GenehmigungAnlagen`. Der Flow liest die Dateien über diese Nummern aus `ERAR_SCH`. Ist die Spalte leer, geht wie
   bisher nur die Rechnung mit. Lässt sich eine Anlage nicht laden, geht die Genehmigung trotzdem raus, mit Hinweis.
+- Im Flow `Genehmigung SCH (Monitoring)` zwischen `PDF` und `Genehmigung`: Variable `Anlagen` mit der Rechnung, dann
+  je gewählter Datei „Dateieigenschaften abrufen“ und „Dateiinhalt abrufen“ und an die Variable anfügen. Der Inhalt
+  muss als `base64ToBinary(base64(…))` in die Variable, mit „Inhaltstyp ableiten“ = Nein. So kamen im Testlauf vom
+  18.12.2026 PDF und XML Byte für Byte richtig an.
 - Schalter: `anlagenWahl: true` beim Werk in `monitoring-einstellungen.json`. Ohne ihn bleibt der Dialog, wie er war.
 
 CNC und CNC II teilen sich die alte Liste mit SCH. Im Monitoring heißen sie **CNCSG** (Schmiedeberg) und
