@@ -178,6 +178,8 @@ $ZusatzFelder = @{
     @{ Name='Kreditorennummer';  Titel='Kreditorennummer';  Typ='Text' }
     @{ Name='GPName';            Titel='GP-Name';           Typ='Text' }
     @{ Name='ZahlungZum';        Titel='Zahlung zum';       Typ='DateTime'; DateOnly=$true }
+    # Auswahl der Anlagen für den Genehmigungs-Flow, [{ id, name }] (js/bearbeitung.js, anlagenWahl)
+    @{ Name='GenehmigungAnlagen'; Titel='Anlagen zur Genehmigung'; Typ='Note' }
   )
   CNCSG = @(
     @{ Name='Kreditorennummer';  Titel='Kreditorennummer';  Typ='Text' }

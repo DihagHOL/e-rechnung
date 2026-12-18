@@ -228,6 +228,20 @@ Zusätzliche Felder aus der alten Liste, nur in `ERAR_SCH`: **Kreditorennummer**
 **Zahlung zum** (`js/bearbeitung.js`, `BH_ZUSATZ`). Statt „KZ Fibu“ hat der Status bei SCH
 zusätzlich **Gebucht** und **Gesperrt**.
 
+**Anlagen für den Genehmiger (nur SCH, gebaut am 18.12.2026).** Wer „Genehmigung anfordern“ anhakt, sieht die
+Dateien der Rechnung und wählt, was mitgeht. Die Rechnung geht immer mit. Über „+ Eigene Datei“ kommen weitere
+Dateien dazu. Sie werden beim Speichern als `Genehmigungsanlage_<Nummer der Rechnungsdatei>_<Name>` in `ERAR_SCH`
+abgelegt und stehen danach als Anlage an der Rechnung, nie als eigene Zeile.
+
+- Angenommen wird nur, was eine Genehmigung in Power Automate verschickt: höchstens 25 MB je Datei, 50 MB zusammen,
+  nicht leer, keine gesperrte Dateiendung (`BH_ANLAGE_GESPERRT`). Je Datei und Endungen stammen aus den Einstellungen
+  der Dataverse-Umgebung (`maxuploadfilesize`, `blockedattachments`). Werden sie dort geändert, muss der Code nachziehen.
+- Über 5 MB zusammen fehlen die Dateien in der Mail von Microsoft, in Teams sind sie da. Der Dialog sagt das vorher.
+- Das Monitoring schreibt die Auswahl als `[{ "id": 391, "name": "Lieferschein.pdf" }]` in die Spalte
+  `GenehmigungAnlagen`. Der Flow liest die Dateien über diese Nummern aus `ERAR_SCH`. Ist die Spalte leer, geht wie
+  bisher nur die Rechnung mit. Lässt sich eine Anlage nicht laden, geht die Genehmigung trotzdem raus, mit Hinweis.
+- Schalter: `anlagenWahl: true` beim Werk in `monitoring-einstellungen.json`. Ohne ihn bleibt der Dialog, wie er war.
+
 CNC und CNC II teilen sich die alte Liste mit SCH. Im Monitoring heißen sie **CNCSG** (Schmiedeberg) und
 **CNCCH** (Chemnitz), beide SG CNC Bearbeitungs GmbH, mit denselben Feldern und Statuswerten wie SCH
 und eigenen Eingangs-Flows auf ihre Postfächer (seit 18.12.2026 im Parallelbetrieb, „Bearbeiten“ an). Genehmigt wird

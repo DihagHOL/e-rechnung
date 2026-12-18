@@ -622,6 +622,7 @@ function _monMap(it, f, lib) {
   const nummer = titelEcht || _monNummerAusDatei(baseKey, ustidRoh, f.Rechnungssteller);
   return {
     file, ext, sidecar, baseKey,
+    genAnlage: typeof bhAnlageAusName === 'function' ? bhAnlageAusName(file) : null,
     nummerAusDatei: !titelEcht,
     // Mahnung statt Rechnung (Dateiname, Title oder Name des Anhangs): kein Buchen, keine Einschätzung
     mahnung: (lib.richtung || f.Richtung || '') === 'Eingang' && _monIstMahnung(file, titleClean, f.OriginalPdfName),
@@ -750,6 +751,9 @@ function _monNummerAusDatei(baseKey, ustid, steller) {
 /* ── Zusammenfassen: XML + PDF + KoSIT-Bericht einer Rechnung = 1 Zeile ── */
 
 function _monGroup(recs) {
+  // Eigene Anlagen zur Genehmigung sind keine Rechnungen: erst am Ende an ihre Rechnung hängen
+  const eigene = recs.filter(r => r.genAnlage);
+  if (eigene.length) recs = recs.filter(r => !r.genAnlage);
   const groups = new Map();
   for (const r of recs) {
     const key = [r.werk, r.richtung, (r.baseKey || r.file || '').toLowerCase()].join('|');
@@ -840,7 +844,32 @@ function _monGroup(recs) {
     primary.erstellt = arr.map(r => r.erstellt).filter(Boolean).sort()[0] || '';
     out.push(primary);
   }
-  return _monMailVorgaenge(out);
+  return _monBeilegen(_monMailVorgaenge(out), eigene);
+}
+
+/** Eigene Anlagen zur Genehmigung (js/bearbeitung.js) an die Rechnung hängen, deren Datei sie nennen. */
+function _monBeilegen(zeilen, eigene) {
+  if (!eigene.length) return zeilen;
+  const zu = new Map();
+  const key = (listId, itemId) => listId + '|' + itemId;
+  for (const r of zeilen) {
+    for (const d of [r, r.bhQuelle].concat(r.dateien || [])) {
+      if (d && d.itemId && !d.anlage && !zu.has(key(d.listId, d.itemId))) zu.set(key(d.listId, d.itemId), r);
+    }
+  }
+  for (const e of eigene) {
+    const r = zu.get(key(e.listId, e.genAnlage.itemId));
+    if (!r) continue;                                  // die Rechnung ist noch nicht geladen („Ältere laden“)
+    r.anlagen = (r.anlagen || []).concat(e.genAnlage.name);
+    r.dateien.push({ label: 'Anlage: ' + e.genAnlage.name, url: e.url, listId: e.listId, itemId: e.itemId, ext: e.ext, anlage: true, eigene: true });
+  }
+  return zeilen;
+}
+
+/** Gerade hochgeladene Datei in die geladenen Daten aufnehmen, damit sie ohne Neuladen an der Rechnung steht. */
+function _monDateiNachtragen(listId, it, name) {
+  const lib = _monLibs.find(l => l.id === listId);
+  if (lib) _monDateien.push(_monMap(it, { FileLeafRef: name, Created: it.createdDateTime }, lib));
 }
 
 /* ── Eine Eingangsmail = ein Vorgang ──────────────────────────────────

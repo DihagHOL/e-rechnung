@@ -678,6 +678,11 @@ function bhDialogOeffnen(r, onGespeichert, wechsel) {
           ${bhGenehmigerWahl(r.werk).length ? `<div class="bh-schnellwahl" aria-label="Genehmigergruppen">${bhGenehmigerWahl(r.werk)
             .map(g => `<button type="button" class="bh-chip" data-bh-gruppe="${_esc(g.mail)}" title="${_esc(g.mail)}">${_esc(g.name || g.mail)}</button>`).join('')}</div>` : ''}
           <label class="ug-lbl">Kommentar an den Genehmiger<textarea id="bh-anfkommentar" rows="2"></textarea></label>
+          ${bhAnlagenWahl(r.werk) ? `<div class="bh-anlagen" id="bh-anlagen" role="group" aria-labelledby="bh-anlagen-titel">
+            <strong id="bh-anlagen-titel">Anlagen für den Genehmiger</strong>
+            <div id="bh-anlagen-liste"></div>
+            <div><button type="button" class="bh-chip" id="bh-datei-dazu">+ Eigene Datei</button><input type="file" id="bh-datei" multiple hidden aria-label="Eigene Datei auswählen"></div>
+            <p class="ug-hinweis" id="bh-anlagen-stand" role="status"></p></div>` : ''}
           <label class="bh-check"><input type="checkbox" id="bh-abas"${abasVorgabe ? ' checked' : ''}> Info an Einkauf</label>
           <div class="bh-raster bh-abas">
             <div class="ug-lbl bh-such"><label for="bh-abasan">Adresse (Name oder Mail)</label>
@@ -707,6 +712,12 @@ function bhDialogOeffnen(r, onGespeichert, wechsel) {
     dlg.querySelector('#bh-anf').style.display = anf.checked ? '' : 'none';
     dlg.querySelector('[data-bh-speichern]').textContent = anf.checked ? 'Speichern und Genehmigung anfordern' : 'Speichern';
     if (anf.checked) dlg.querySelector('#bh-genehmiger').focus();
+    // Namen und Größen erst laden, wenn jemand wirklich anfordert
+    const a = _bhAktuell;
+    if (anf.checked && bhAnlagenWahl(r.werk) && !a.anlagenLaden) {
+      _bhAnlagenZeichnen();
+      a.anlagenLaden = _bhAnlagenLaden(a).then(() => { if (_bhAktuell === a) _bhAnlagenZeichnen(); });
+    }
   });
   dlg.querySelectorAll('[data-bh-gruppe]').forEach(k => k.addEventListener('click', () => {
     const feld = dlg.querySelector('#bh-genehmiger');
@@ -719,10 +730,193 @@ function bhDialogOeffnen(r, onGespeichert, wechsel) {
   dlg.querySelectorAll('[data-bh-zu]').forEach(x => x.addEventListener('click', () => dlg.close()));
   dlg.querySelector('[data-bh-speichern]').addEventListener('click', _bhSpeichern);
   if (wechsel) bhReiterBinden(dlg, r, wechsel, 'bh');
+  _bhAnlagenBinden(dlg);
   _bhPersonenFeld(dlg.querySelector('#bh-genehmiger'), dlg.querySelector('#bh-genehmiger-vorschlaege'));
   _bhPersonenFeld(dlg.querySelector('#bh-abasan'), dlg.querySelector('#bh-abasan-vorschlaege'));
   if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
   dlg.querySelector('#bh-varial').focus();
+}
+
+/* ── Anlagen zur Genehmigung (nur Werke mit anlagenWahl, seit 18.12.2026 SCH) ── */
+// Wer anfordert, wählt die Dateien der Rechnung aus und kann eigene dazulegen. Der Flow bekommt in
+// GenehmigungAnlagen nur die Nummern der Dateien und liest sie aus ERAR_<Werk>. Eigene Dateien liegen
+// dort als „Genehmigungsanlage_<Nummer der Rechnungsdatei>_<Name>“ und bleiben an der Rechnung.
+
+// Grenzen der Genehmigungen in Power Automate: je Datei und Dateiendungen aus der Dataverse-Umgebung
+// (maxuploadfilesize, blockedattachments, gelesen am 18.12.2026), zusammen 50 MB aus dem Connector.
+// Über 5 MB zusammen schickt Microsoft die Dateien nicht in der Mail mit, nur in Teams und im Portal.
+const BH_ANLAGE = { jeDatei: 25 * 1024 * 1024, gesamt: 50 * 1024 * 1024, mail: 5 * 1024 * 1024, praefix: 'Genehmigungsanlage_' };
+const BH_ANLAGE_GESPERRT = new Set(('ade;adp;app;asa;ashx;asmx;asp;bas;bat;cdx;cer;chm;class;cmd;com;config;cpl;crt;csh;dll;exe;fxp;hlp;hta;htr;htw;ida;idc;idq;inf;ins;isp;its;'
+  + 'jar;js;jse;ksh;lnk;mad;maf;mag;mam;maq;mar;mas;mat;mau;mav;maw;mda;mdb;mde;mdt;mdw;mdz;msc;msh;msh1;msh1xml;msh2;msh2xml;mshxml;msi;msp;mst;ops;pcd;pif;prf;prg;printer;pst;'
+  + 'reg;rem;scf;scr;sct;shb;shs;shtm;shtml;soap;stm;tmp;url;vb;vbe;vbs;vsmacros;vss;vst;vsw;ws;wsc;wsf;wsh').split(';'));
+
+/** Gibt es im Werk die Auswahl der Anlagen? Ohne Eintrag geht wie bisher nur die Rechnung mit. */
+function bhAnlagenWahl(werk) {
+  return bhWerkEinst(werk).anlagenWahl === true;
+}
+
+function _bhMB(bytes) {
+  return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB`
+    : `${(bytes / 1024 / 1024).toLocaleString('de-DE', { maximumFractionDigits: 1 })} MB`;
+}
+
+/** Warum lässt sich die Datei nicht mit einer Genehmigung verschicken? '' = geht. */
+function bhAnlageGrund(name, groesse) {
+  const m = /[^.]\.([^.\s]+)$/.exec(String(name || '').trim());
+  if (!m) return 'Datei ohne Endung';
+  if (BH_ANLAGE_GESPERRT.has(m[1].toLowerCase())) return `Dateityp .${m[1].toLowerCase()} ist für Genehmigungen gesperrt`;
+  if (groesse == null) return 'Größe nicht lesbar';
+  if (!groesse) return 'Datei ist leer';
+  if (groesse > BH_ANLAGE.jeDatei) return `größer als ${_bhMB(BH_ANLAGE.jeDatei)}`;
+  return '';
+}
+
+/** Alle gewählten Dateien zusammen: { gesamt, fehler, hinweis }. */
+function bhAnlagenPruefen(gewaehlt) {
+  const gesamt = gewaehlt.reduce((s, x) => s + (x.groesse || 0), 0);
+  return { gesamt,
+    fehler: gesamt > BH_ANLAGE.gesamt ? `Die Anlagen sind zusammen ${_bhMB(gesamt)} groß. Mehr als ${_bhMB(BH_ANLAGE.gesamt)} nimmt die Genehmigung nicht an.` : '',
+    hinweis: gesamt > BH_ANLAGE.mail ? `Zusammen über ${_bhMB(BH_ANLAGE.mail)}: In der Mail fehlen die Dateien dann, in Teams sind sie da.` : '' };
+}
+
+/** Dateiname ohne Zeichen, die SharePoint oder die Genehmigung ablehnen. */
+function _bhDateinameOk(name) {
+  const s = Array.from(String(name || '')).filter(c => c.charCodeAt(0) >= 32).join('').replace(/["*:<>?/|#%\\]/g, '_').trim();
+  const i = s.lastIndexOf('.');
+  return i > 0 ? s.slice(0, i).trim().slice(0, 120) + s.slice(i) : s.slice(0, 120);
+}
+
+/** Jeder Name nur einmal (die Genehmigung lehnt doppelte ab): „Beleg.pdf“, „Beleg (2).pdf“. */
+function bhAnlagenNamen(namen) {
+  const da = new Set();
+  return namen.map(roh => {
+    const name = _bhDateinameOk(roh), i = name.lastIndexOf('.');
+    let neu = name;
+    for (let n = 2; da.has(neu.toLowerCase()); n++) neu = i > 0 ? `${name.slice(0, i)} (${n})${name.slice(i)}` : `${name} (${n})`;
+    da.add(neu.toLowerCase());
+    return neu;
+  });
+}
+
+/** Eigene Anlage am Dateinamen erkennen: { itemId, name } oder null. */
+function bhAnlageAusName(file) {
+  const m = /^Genehmigungsanlage_(\d+)_(.+)$/i.exec(String(file || ''));
+  return m ? { itemId: m[1], name: m[2] } : null;
+}
+
+/** Dateien der Rechnung zur Auswahl, vorne die Rechnung selbst. Nur aus derselben Bibliothek, dort liest der Flow. */
+function bhAnlagenListe(r) {
+  const z = r.bhQuelle || r;
+  const alle = [{ label: 'Rechnung', listId: z.listId, itemId: z.itemId, fest: true, an: true }];
+  if (String(r.itemId) !== String(z.itemId)) alle.push({ label: r.ext ? r.ext.toUpperCase() : 'Datei', listId: r.listId, itemId: r.itemId });
+  for (const d of r.dateien || []) alle.push({ label: d.label, listId: d.listId, itemId: d.itemId, an: !!d.eigene });
+  const da = new Set();
+  return alle.filter(x => x.itemId && x.listId === z.listId && !da.has(String(x.itemId)) && da.add(String(x.itemId)));
+}
+
+/** Namen und Größen nachladen. Ein Fehler sperrt nur die eine Datei, die Rechnung geht immer mit. */
+async function _bhAnlagenLaden(a) {
+  const token = await acquireToken(SP.scopes);
+  a.anlagen = (await Promise.all(bhAnlagenListe(a.r).map(async x => {
+    let d = null;
+    try {
+      const resp = await fetch(`${SP.graphBase}/sites/${_bh.siteId}/lists/${x.listId}/items/${x.itemId}/driveItem?$select=id,name,size`, {
+        headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/json' } });
+      if (resp.ok) d = await resp.json();
+    } catch (e) { /* unten: Größe nicht lesbar */ }
+    const datei = (d && d.name) || '';
+    const eigen = bhAnlageAusName(datei);
+    // Anlagen der Mail tragen nach dem Eingang einen anderen Namen: den ursprünglichen nehmen, wenn die Endung passt
+    const urspruenglich = /^Anlage: /.test(x.label || '') ? x.label.slice(8) : '';
+    const endung = s => s.slice(s.lastIndexOf('.')).toLowerCase();
+    const name = eigen ? eigen.name : urspruenglich && datei && endung(urspruenglich) === endung(datei) ? urspruenglich : datei || x.label;
+    const grund = x.fest ? '' : bhAnlageGrund(name, d ? d.size : null);
+    return Object.assign({}, x, { name, art: urspruenglich || eigen ? 'Anlage' : x.label, groesse: d ? d.size : null, grund, an: !!x.an && !grund });
+  }))).concat(a.anlagen || []);
+}
+
+function _bhAnlagenZeichnen() {
+  const a = _bhAktuell, liste = document.getElementById('bh-anlagen-liste'), stand = document.getElementById('bh-anlagen-stand');
+  if (!liste || !stand) return;
+  liste.innerHTML = (a.anlagen || []).map((x, i) => `<div class="bh-anlage${x.grund ? ' bh-anlage-nein' : ''}">
+      <label class="bh-check"><input type="checkbox" data-bh-anlage="${i}"${x.an ? ' checked' : ''}${x.fest || x.grund ? ' disabled' : ''}>
+        <span>${_esc(x.name)} <small>${_esc([x.datei ? 'neu' : x.art, x.groesse ? _bhMB(x.groesse) : '', x.fest ? 'geht immer mit' : x.grund].filter(Boolean).join(' · '))}</small></span></label>
+      ${x.datei ? `<button type="button" class="bh-anlage-weg" data-bh-anlage-weg="${i}" aria-label="${_esc(x.name)} entfernen">✕</button>` : ''}</div>`).join('')
+    || '<p class="ug-hinweis">Dateien der Rechnung werden geladen…</p>';
+  const gewaehlt = (a.anlagen || []).filter(x => x.an);
+  const p = bhAnlagenPruefen(gewaehlt);
+  stand.textContent = p.fehler || (gewaehlt.length ? `${gewaehlt.length === 1 ? 'Nur die Rechnung geht' : gewaehlt.length + ' Dateien gehen'} an den Genehmiger, ${_bhMB(p.gesamt)}. ${p.hinweis}`.trim() : '');
+  stand.className = p.fehler ? 'ug-meldung nicht' : 'ug-hinweis';
+}
+
+/** Ausgesuchte Dateien aufnehmen. Was nicht geht, bleibt mit Grund sichtbar. Hochgeladen wird erst beim Speichern. */
+function _bhAnlagenDazu(dateien) {
+  const a = _bhAktuell;
+  for (const f of dateien) {
+    const grund = bhAnlageGrund(f.name, f.size);
+    a.anlagen = (a.anlagen || []).concat({ name: _bhDateinameOk(f.name), groesse: f.size, grund, an: !grund, datei: f });
+  }
+  _bhAnlagenZeichnen();
+}
+
+function _bhAnlagenBinden(dlg) {
+  const box = dlg.querySelector('#bh-anlagen');
+  if (!box) return;
+  const wahl = dlg.querySelector('#bh-datei');
+  dlg.querySelector('#bh-datei-dazu').addEventListener('click', () => wahl.click());
+  wahl.addEventListener('change', () => { _bhAnlagenDazu(Array.from(wahl.files || [])); wahl.value = ''; });
+  box.addEventListener('change', ev => {
+    const i = ev.target.getAttribute && ev.target.getAttribute('data-bh-anlage');
+    if (i == null) return;
+    _bhAktuell.anlagen[Number(i)].an = ev.target.checked;
+    _bhAnlagenZeichnen();
+  });
+  box.addEventListener('click', ev => {
+    const weg = ev.target.closest('[data-bh-anlage-weg]');
+    if (!weg) return;
+    _bhAktuell.anlagen.splice(Number(weg.getAttribute('data-bh-anlage-weg')), 1);
+    _bhAnlagenZeichnen();
+  });
+}
+
+/** Eigene Datei zur Rechnung nach ERAR_<Werk> legen, liefert die Nummer des Listeneintrags. */
+async function bhAnlageHochladen(r, datei, name) {
+  const z = r.bhQuelle || r;
+  const token = await acquireToken(SP.scopes);
+  if (!token) throw new Error('Nicht angemeldet.');
+  const kopf = { 'Authorization': `Bearer ${token}`, 'Accept': 'application/json' };
+  const holen = async url => {
+    const resp = await fetch(url, { headers: kopf });
+    if (!resp.ok) throw new Error(`„${name}“ ließ sich nicht ablegen (${resp.status}).`);
+    return resp.json();
+  };
+  const drive = await holen(`${SP.graphBase}/sites/${_bh.siteId}/lists/${z.listId}/drive?$select=id`);
+  const ziel = `${BH_ANLAGE.praefix}${z.itemId}_${name}`;
+  const resp = await fetch(`${SP.graphBase}/drives/${drive.id}/root:/${encodeURIComponent(ziel)}:/content?@microsoft.graph.conflictBehavior=rename`, {
+    method: 'PUT', headers: Object.assign({}, kopf, { 'Content-Type': datei.type || 'application/octet-stream' }), body: datei });
+  if (resp.status === 401 || resp.status === 403) throw new Error(`Keine Schreibrechte auf ERAR_${r.werk}. Für eigene Anlagen braucht es dort „Mitwirken“.`);
+  if (!resp.ok) throw new Error(`„${name}“ ließ sich nicht hochladen (${resp.status}).`);
+  const neu = await resp.json();
+  const li = await holen(`${SP.graphBase}/drives/${drive.id}/items/${neu.id}/listItem?$select=id,webUrl,createdDateTime`);
+  if (typeof _monDateiNachtragen === 'function') _monDateiNachtragen(z.listId, li, neu.name || ziel);
+  return li.id;
+}
+
+/** Neue Dateien hochladen und die Auswahl für den Flow liefern, ohne die Rechnung: [{ id, name }] als Text. */
+async function _bhAnlagenSpeichern(a) {
+  const gewaehlt = (a.anlagen || []).filter(x => x.an);
+  const namen = bhAnlagenNamen(gewaehlt.map(x => x.name));
+  for (let i = 0; i < gewaehlt.length; i++) {
+    const x = gewaehlt[i];
+    if (!x.datei) continue;
+    _bhMeldung(`„${x.name}“ wird hochgeladen…`);
+    x.itemId = await bhAnlageHochladen(a.r, x.datei, namen[i]);
+    x.art = 'Anlage';
+    delete x.datei;                                    // beim nächsten Versuch nicht noch einmal hochladen
+  }
+  _bhMeldung('Wird gespeichert…');
+  return JSON.stringify(gewaehlt.map((x, i) => ({ id: Number(x.itemId), name: namen[i], fest: !!x.fest })).filter(x => !x.fest)
+    .map(x => ({ id: x.id, name: x.name })));
 }
 
 /* ── Personen vorschlagen (Genehmiger, abas-Info) ───────────────────────── */
@@ -906,6 +1100,13 @@ async function _bhSpeichern() {
         genehmiger: wert('bh-genehmiger'), kommentar: wert('bh-anfkommentar'),
         abasInfo: abas, abasInfoAn: wert('bh-abasan'), von: a.user.username || '',
       }));
+      if (a.anlagenLaden) {
+        const sp = dlg.querySelector('[data-bh-speichern]');
+        sp.disabled = true;                            // ein Doppelklick soll nicht zweimal hochladen
+        try { await a.anlagenLaden; } finally { sp.disabled = false; }
+        const fehler = bhAnlagenPruefen(a.anlagen.filter(x => x.an)).fehler;
+        if (fehler) throw new Error(fehler);
+      }
       if (bhInGenehmigung(a.b) && !window.confirm(`Es läuft schon eine Genehmigung (${bhGenehmigungsStand(a.b)}). Trotzdem neu anfordern?`)) return;
     }
   } catch (e) {
@@ -932,6 +1133,7 @@ async function _bhSpeichern() {
   knopf.forEach(k => { k.disabled = true; });
   _bhMeldung('Wird gespeichert…');
   try {
+    if (anfordern && a.anlagenLaden) felder.GenehmigungAnlagen = await _bhAnlagenSpeichern(a);
     await bhSchreiben(a.r, felder);
     _bhUebernehmen(a.r, felder);
     // Kopfdaten in den geladenen Daten nachziehen (Zieldatei und Zeile)
@@ -975,5 +1177,6 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = { bhWarnungen, BH_FELDER, BH_STATUS, BH_GENEHMIGT, bhAusFeldern, bhZiel, bhZusammen, bhMails,
     bhAenderungen, bhAnforderung, bhKopfdaten, bhKopfAenderungen, bhKopfHinweis, bhGenehmigungsStand, bhInGenehmigung, bhOhneGenehmigung, bhZelle, bhMitEinschaetzung, bhStartReiter, bhReiter,
     bhStatus, bhStatusZelle, bhMarkierenAn, bhStatusWerte, bhMarkierung, BH_STATUS_KLASSISCH,
-    bhZusatz, bhTag, bhMailErgaenzen, bhGenehmigungsFlow };
+    bhZusatz, bhTag, bhMailErgaenzen, bhGenehmigungsFlow,
+    BH_ANLAGE, bhAnlagenWahl, bhAnlageGrund, bhAnlagenPruefen, bhAnlagenNamen, bhAnlageAusName, bhAnlagenListe };
 }

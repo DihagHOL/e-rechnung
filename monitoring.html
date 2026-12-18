@@ -21,10 +21,10 @@
   <link rel="preload" as="script" href="js/ocr.js?v=ca1f1ec809">
   <link rel="preload" as="script" href="js/lieferant.js?v=d788024694">
   <link rel="preload" as="script" href="js/umsatzgrenze.js?v=87d044e99f">
-  <link rel="preload" as="script" href="js/bearbeitung.js?v=9817b301f9">
+  <link rel="preload" as="script" href="js/bearbeitung.js?v=aa19bf83cb">
   <link rel="preload" as="script" href="js/rechnungsdaten.js?v=e5eec5ebb8">
   <link rel="preload" as="script" href="js/pruefbericht.js?v=8ebcea94b2">
-  <link rel="preload" as="script" href="js/monitoring.js?v=8243d5e41c">
+  <link rel="preload" as="script" href="js/monitoring.js?v=1a06121545">
   <link rel="preload" as="script" href="js/seite-monitoring.js?v=5831e85eeb">
   <link rel="stylesheet" href="css/style.css?v=5a640c5a7b">
   <style>
@@ -370,6 +370,17 @@
     .bh-warnungen.bh-nur-hinweis { background:var(--gray-50); border-color:var(--gray-200); border-left-color:#8a5a00; color:var(--gray-700); }
     .bh-warnungen .bh-hinweis-punkt { color:var(--gray-600); }
     #bh-anf { display:flex; flex-direction:column; gap:10px; }
+    /* Anlagen für den Genehmiger (Werke mit anlagenWahl) */
+    .bh-anlagen { display:flex; flex-direction:column; gap:6px; padding:10px 12px; background:#fff; border:1px solid var(--gray-200); border-radius:8px; }
+    .bh-anlagen strong { font-size:12px; color:var(--gray-600); }
+    .bh-anlage { display:flex; align-items:center; gap:6px; }
+    .bh-anlage .bh-check { flex:1; min-width:0; padding:4px 0; }
+    .bh-anlage .bh-check span { min-width:0; overflow-wrap:anywhere; }
+    .bh-anlage small { color:var(--gray-500); }
+    .bh-anlage-nein .bh-check { cursor:default; color:var(--gray-500); }
+    .bh-anlage-nein small { color:#b40000; }
+    .bh-anlage-weg { border:0; background:none; color:var(--gray-500); cursor:pointer; padding:4px 8px; font-size:13px; }
+    .bh-anlage-weg:hover { color:#b40000; }
     /* Genehmigergruppen zur Schnellwahl (Einstellungen je Werk) */
     .bh-schnellwahl { display:flex; flex-wrap:wrap; gap:6px; }
     .bh-chip { font:inherit; font-size:12px; font-weight:600; color:var(--primary); background:#fff; border:1px solid var(--gray-300);
@@ -529,10 +540,10 @@
 <script src="js/ocr.js?v=ca1f1ec809"></script>
 <script src="js/lieferant.js?v=d788024694"></script>
 <script src="js/umsatzgrenze.js?v=87d044e99f"></script>
-<script src="js/bearbeitung.js?v=9817b301f9"></script>
+<script src="js/bearbeitung.js?v=aa19bf83cb"></script>
 <script src="js/rechnungsdaten.js?v=e5eec5ebb8"></script>
 <script src="js/pruefbericht.js?v=8ebcea94b2"></script>
-<script src="js/monitoring.js?v=8243d5e41c"></script>
+<script src="js/monitoring.js?v=1a06121545"></script>
 
 <script src="js/seite-monitoring.js?v=5831e85eeb"></script>
 </body>
