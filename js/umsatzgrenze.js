@@ -36,8 +36,9 @@ const UG = {
   // beim Einschalten des Flows auf einen Schlag raus, mit dem Text von 2026.
   versandAb: '2027-01-01',
   // Werke ohne Versand aus dem Werks-Postfach, hier öffnet der Dialog die Mail in Outlook:
-  // SCH und SG CNC buchen bis zur Umschaltung in der alten Liste, das Postfach von DSO liegt in einem anderen Tenant.
-  versandOhne: ['SCH', 'CNCSG', 'CNCCH', 'DSO'],
+  // SCH und SG CNC buchen bis zur Umschaltung in der alten Liste. DSO sendet seit 22.12.2026 mit (Denis),
+  // aus einem Postfach im eigenen Tenant, Antworten gehen an das DSO-Postfach (siehe docs/Kreditor-Mail-Flow.md).
+  versandOhne: ['SCH', 'CNCSG', 'CNCCH'],
   // Alle Werke schreiben in dieselbe Registerdatei. Haben zwei zugleich gespeichert, versucht es
   // das Monitoring mit wachsender, zufälliger Pause (ms) neu.
   konfliktVersuche: 6,

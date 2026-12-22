@@ -10,7 +10,7 @@ Klick für Klick, mit dem Ablauf in der Buchhaltung: [Lieferanten-Mails-Anleitun
 > **Versandstart 1.1.2027** (Denis, 17.11.2026): Vorher gehen keine Mails an Lieferanten.
 > Seit 18.12.2026 ist alles darauf eingestellt: „Kreditor-Mail senden“ ist eingeschaltet, reagiert
 > aber erst ab dem 1.1.2027, und der Schalter „Lieferantenmails“ prüft in acht Eingangs-Flows den
-> Empfangstag der Mail (siehe unten). SCH, CNCSG, CNCCH und DSO bleiben auf „aus“. Der 800k-Dialog legt bis dahin keine Mailaufträge an (`UG.versandAb`
+> Empfangstag der Mail (siehe unten), seit 22.12.2026 auch bei DSO. SCH, CNCSG und CNCCH bleiben auf „aus“. Der 800k-Dialog legt bis dahin keine Mailaufträge an (`UG.versandAb`
 > in js/umsatzgrenze.js) und sagt das im Dialog. Speichern und „In Outlook öffnen“ gehen weiter.
 > Am 17.11.2026 standen drei Aufträge aus dem Dialog auf „Wartet“ (DSO, angelegt 10. und 11.11.).
 > Sie stehen jetzt auf **„Verworfen“** (neuer Wert der Status-Spalte), damit der Auslöser sie beim
@@ -105,7 +105,7 @@ Automatisierter Cloud-Flow, ein Flow für alle Werke.
    coalesce(json('{"WGC":"<Rechnungspostfach WGC>","ZAI":"<Rechnungspostfach ZAI>"}')?[coalesce(triggerOutputs()?['body/Werk'], '-')], '')
    ```
    Die Platzhalter durch die echten Adressen ersetzen. Kommt ein Werk dazu, hier ergänzen. Im Flow
-   stehen seit 18.12.2026 WGC, SHB, ZAI, EIS, LEG, EWA, MEG und HOL.
+   stehen seit 18.12.2026 WGC, SHB, ZAI, EIS, LEG, EWA, MEG und HOL, seit 22.12.2026 auch DSO.
 
 3. **Bedingung** `empty(outputs('Postfach'))` ist gleich `true`
    - **Ja:** SharePoint *„Element aktualisieren“* (Liste KreditorMails, ID aus dem Trigger,
@@ -119,6 +119,11 @@ Automatisierter Cloud-Flow, ein Flow für alle Werke.
    - An: **An** (dynamischer Inhalt)
    - Betreff: **Betreff**
    - Text: **MailHtml** (fertiges HTML aus dem Monitoring, Absätze und Umbrüche bleiben)
+   - Antwort an (seit 22.12.2026, wegen DSO):
+     ```
+     coalesce(json('{"DSO":"<Rechnungspostfach DSO>"}')?[coalesce(triggerOutputs()?['body/Werk'], '-')], outputs('Postfach'))
+     ```
+     Bei allen anderen Werken ist das das Absenderpostfach selbst, es ändert sich also nichts.
 
 5. SharePoint *„Element aktualisieren“*, umbenennen in `Gesendet`
    - ID: **ID** aus dem Trigger, Betreff: **Betreff**
@@ -230,9 +235,13 @@ damit ab (18.12.2026 im ersten EIS-Lauf so passiert). Die Aktion nach dem Schalt
 weiter, wenn der Schalter scheitert. Dann geht keine Mail raus, die Rechnung wird trotzdem abgelegt.
 
 So steht es seit 18.12.2026 bei WGC, SHB, ZAI, EIS, LEG, EWA, MEG und HOL. **SCH**, **CNCSG** und **CNCCH** bleiben bis zur Umschaltung aus, weil dort die alte Liste bucht.
-**DSO** bleibt aus, weil das Postfach in einem anderen Tenant liegt und die Outlook-Verbindung
-dort nicht senden kann. Alle vier stehen in `UG.versandOhne`, der 800k-Dialog öffnet die Mail dann in
-Outlook.
+**DSO** sendet seit 22.12.2026 mit (Denis). Das Rechnungspostfach von DSO liegt in einem anderen
+Tenant, dort kann die Outlook-Verbindung nicht senden, und die App-Registrierung darf nur lesen und
+verschieben. Deshalb geht die Mail aus dem freigegebenen Postfach „Rechnung Hasenclever“ im eigenen
+Tenant (Senden als für das Konto der Outlook-Verbindung, gesetzt am 22.12.2026), mit „Antwort an“
+auf das Rechnungspostfach von DSO. Der Schalter nimmt den Empfangstag aus `body('Mail_holen')?['empfangen']`,
+weil der DSO-Flow keinen Outlook-Auslöser hat. Ist die Zeit leer, gilt `utcNow()`.
+SCH, CNCSG und CNCCH stehen in `UG.versandOhne`, der 800k-Dialog öffnet die Mail dort in Outlook.
 
 Zwei Regeln gehören dazu: Geht die Antwort nur an eine noreply-Adresse, sendet der Flow nicht,
 die Zurückweisung bleibt im Monitoring offen. Und `Bedingung_2` läuft auch nach einem Fehler in
