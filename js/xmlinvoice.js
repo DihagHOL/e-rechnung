@@ -81,9 +81,11 @@ function _all(el, name) {
 function _xmlDate(s) {
   if (!s) return '';
   const c = s.trim();
-  if (/^\d{8}$/.test(c))            return `${c.slice(0, 4)}-${c.slice(4, 6)}-${c.slice(6, 8)}`;
-  if (/^\d{4}-\d{2}-\d{2}/.test(c)) return c.slice(0, 10);
-  return '';
+  const iso = /^\d{8}$/.test(c) ? `${c.slice(0, 4)}-${c.slice(4, 6)}-${c.slice(6, 8)}`
+    : /^\d{4}-\d{2}-\d{2}/.test(c) ? c.slice(0, 10) : '';
+  // Manche Rechnungsprogramme schreiben für „kein Datum“ 00010101. Ein Datum vor 1900 gilt als
+  // fehlend, SharePoint nimmt es auch nicht an (ZAI, Drechsler, 21.12.2026: Ablage ohne Daten).
+  return iso && iso.slice(0, 4) >= '1900' ? iso : '';
 }
 
 /**

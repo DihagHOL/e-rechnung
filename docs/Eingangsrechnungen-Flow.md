@@ -179,6 +179,30 @@ aus der Empfänger-Adresse ableitet. Ablauf:
       – bitte Zuordnung prüfen" und ggf. `Verarbeitungsstatus = Fehler`. Die Datei
       bleibt im Werk, wird aber im Dashboard als Fehler sichtbar.
 
+### Wiederholung beim Ablegen (seit 22.12.2026)
+
+SharePoint lehnt „Datei erstellen“ oder „Dateieigenschaften aktualisieren“ selten mit HTTP 400 ab
+(„Bitte versuchen Sie es erneut“, „Die Datei wurde … bearbeitet“, „Kann Datei nicht öffnen“). Die
+eingebaute Wiederholung von Power Automate greift nur bei 408, 429 und 5xx. Am 21.12.2026 lagen so
+zwei Rechnungen ohne Daten im Monitoring, eine fehlte ganz. Seitdem hat jeder dieser Schritte `X` in
+allen Eingangs-Flows und im MEG-Ausgang vier Begleiter:
+
+| Schritt | läuft nach | tut |
+|---|---|---|
+| `X_Pause_1` | `X` gescheitert oder Zeitablauf | wartet 20 Sekunden |
+| `X_Versuch_2` | `X_Pause_1` | dasselbe wie `X` |
+| `X_Pause_2` | `X_Versuch_2` gescheitert oder Zeitablauf | wartet 1 Minute |
+| `X_Versuch_3` | `X_Pause_2` | dasselbe wie `X` |
+| `X_ok` | `X_Versuch_3` erfolgreich oder übersprungen, dazu die alten Vorgänger von `X` | `coalesce` der Ausgaben, der erste erfolgreiche Versuch |
+
+Die Folgeschritte hängen an `X_ok` und lesen `outputs('X_ok')?['ItemId']` statt
+`outputs('X')?['body/ItemId']`. Scheitern alle drei Versuche, wird `X_ok` übersprungen und der Lauf
+endet als Fehler wie vorher. Beide Schritte lassen sich gefahrlos wiederholen, die Datei wird unter
+demselben Namen überschrieben. Bei einem Fehler in den Daten hilft die Wiederholung nicht. Am
+21.12.2026 war das ein Fälligkeitsdatum 0001-01-01, seitdem liest `js/xmlinvoice.js` ein Datum vor
+1900 als fehlend. Wer einen dieser Flows im Designer ändert, legt neue Ablageschritte nach demselben
+Muster an.
+
 ---
 
 ## S/MIME-signierte Mails (seit 11.11.2026)
